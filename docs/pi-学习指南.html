@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pi Agent Harness 核心架构 · 从头到尾学习指南</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<style>
+  :root{
+    --bg:#fbfbfd; --panel:#ffffff; --ink:#1d1d24; --muted:#6b6b7b;
+    --line:#e7e7ee; --accent:#6366f1; --accent-soft:#eef0ff; --accent2:#0ea5a4;
+    --code-bg:#0d1117; --warn:#b45309; --warn-bg:#fff7ed; --ok:#047857; --ok-bg:#ecfdf5;
+    --tag:#7c3aed;
+    --maxw:880px;
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.75;
+       -webkit-font-smoothing:antialiased;font-size:16px}
+  /* progress bar */
+  #progress{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));z-index:100;transition:width .1s}
+  /* layout */
+  .wrap{display:flex;max-width:1280px;margin:0 auto;gap:36px;padding:0 24px}
+  nav.toc{position:sticky;top:0;align-self:flex-start;height:100vh;overflow-y:auto;width:264px;flex:none;
+          padding:30px 8px 60px 0;border-right:1px solid var(--line)}
+  nav.toc .brand{font-weight:800;font-size:16px;letter-spacing:.3px;margin:0 0 4px 10px}
+  nav.toc .brand span{color:var(--accent)}
+  nav.toc .sub{font-size:12px;color:var(--muted);margin:0 0 18px 10px}
+  nav.toc a{display:block;text-decoration:none;color:var(--muted);font-size:13.5px;padding:6px 10px;border-radius:8px;
+            border-left:2px solid transparent;transition:.15s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  nav.toc a:hover{background:var(--accent-soft);color:var(--ink)}
+  nav.toc a.active{color:var(--accent);background:var(--accent-soft);border-left-color:var(--accent);font-weight:600}
+  nav.toc a .n{display:inline-block;width:22px;color:#b9b9c6;font-variant-numeric:tabular-nums;font-weight:600}
+  nav.toc a.active .n{color:var(--accent)}
+  main{flex:1;min-width:0;max-width:var(--maxw);padding:30px 0 120px}
+  /* hero */
+  .hero{padding:30px 0 14px;border-bottom:1px solid var(--line);margin-bottom:14px}
+  .hero .kicker{display:inline-block;font-size:12px;font-weight:700;letter-spacing:1.5px;color:var(--accent);
+                background:var(--accent-soft);padding:4px 12px;border-radius:999px;text-transform:uppercase}
+  .hero h1{font-size:34px;line-height:1.25;margin:16px 0 8px;letter-spacing:-.5px}
+  .hero p.lead{font-size:17px;color:var(--muted);margin:6px 0}
+  .hero .meta{font-size:13px;color:#a0a0ad;margin-top:14px}
+  /* section */
+  section{padding:30px 0;border-bottom:1px solid var(--line);scroll-margin-top:14px}
+  section>h2{font-size:24px;margin:0 0 4px;letter-spacing:-.3px;display:flex;align-items:baseline;gap:12px}
+  section>h2 .num{font-size:14px;font-weight:800;color:#fff;background:var(--accent);min-width:30px;height:30px;
+                  border-radius:9px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+  section.star>h2 .num{background:linear-gradient(135deg,var(--accent),var(--accent2))}
+  section>.tag{font-size:12.5px;color:var(--muted);margin:2px 0 16px 42px}
+  h3{font-size:18px;margin:26px 0 8px}
+  h4{font-size:15px;margin:18px 0 6px;color:var(--ink)}
+  p{margin:10px 0}
+  code:not(pre code){background:#f1f1f6;color:#c026a3;padding:2px 6px;border-radius:5px;font-family:var(--mono);font-size:13.5px}
+  a.ref{color:var(--accent);text-decoration:none;border-bottom:1px dashed #c7c8f0;font-family:var(--mono);font-size:13px}
+  strong{font-weight:700}
+  ul,ol{padding-left:22px;margin:10px 0}
+  li{margin:5px 0}
+  /* code blocks */
+  .codewrap{margin:16px 0;border-radius:12px;overflow:hidden;border:1px solid #20242c;box-shadow:0 4px 18px rgba(13,17,23,.18)}
+  .codewrap .cap{background:#161b22;color:#8b949e;font-family:var(--mono);font-size:12px;padding:8px 14px;
+                 display:flex;justify-content:space-between;border-bottom:1px solid #20242c}
+  .codewrap .cap .file{color:#c9d1d9}
+  .codewrap .cap .loc{color:#6e7681}
+  pre{margin:0}
+  pre code.hljs{padding:16px 18px;font-family:var(--mono);font-size:13px;line-height:1.65;background:var(--code-bg)!important}
+  /* callouts */
+  .box{border-radius:12px;padding:14px 18px;margin:18px 0;border:1px solid var(--line);background:var(--panel)}
+  .box .h{font-weight:700;font-size:14px;margin-bottom:4px;display:flex;align-items:center;gap:8px}
+  .box.key{background:var(--accent-soft);border-color:#d6d9ff}
+  .box.key .h{color:var(--accent)}
+  .box.warn{background:var(--warn-bg);border-color:#fcd9a8}
+  .box.warn .h{color:var(--warn)}
+  .box.do{background:var(--ok-bg);border-color:#a7f3d0}
+  .box.do .h{color:var(--ok)}
+  .box p{margin:6px 0}
+  .ico{width:18px;height:18px;flex:none}
+  /* architecture stack */
+  .stack{margin:22px 0;display:flex;flex-direction:column;gap:10px}
+  .layer{border-radius:12px;padding:14px 16px;border:1px solid var(--line);position:relative;background:var(--panel)}
+  .layer .lh{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}
+  .layer .badge{font-size:11px;font-weight:700;color:#fff;padding:2px 9px;border-radius:6px}
+  .layer .desc{font-size:13px;color:var(--muted);margin:6px 0 8px}
+  .layer .files{display:flex;flex-wrap:wrap;gap:6px}
+  .layer .files span{font-family:var(--mono);font-size:11.5px;background:#f3f4fb;color:#4b4d66;padding:3px 8px;border-radius:6px;border:1px solid #e6e7f2}
+  .L-app{border-left:4px solid #f59e0b} .L-app .badge{background:#f59e0b}
+  .L-rt{border-left:4px solid var(--accent)} .L-rt .badge{background:var(--accent)}
+  .L-ai{border-left:4px solid var(--accent2)} .L-ai .badge{background:var(--accent2)}
+  .L-tui{border-left:4px solid #94a3b8} .L-tui .badge{background:#94a3b8}
+  .arrowdown{text-align:center;color:#c0c2d6;font-size:18px;line-height:1;margin:-4px 0}
+  /* flow diagram */
+  .flow{margin:22px 0;border:1px solid var(--line);border-radius:14px;padding:18px;background:#fcfcff}
+  .flow .step{display:flex;gap:14px;align-items:flex-start;padding:8px 0}
+  .flow .step .dot{width:30px;height:30px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;
+                   font-weight:700;font-size:13px;color:#fff;background:var(--accent)}
+  .flow .step .dot.alt{background:var(--accent2)}
+  .flow .step .dot.stop{background:#ef4444}
+  .flow .step .bd{flex:1}
+  .flow .step .bd b{font-size:14.5px}
+  .flow .step .bd .d{font-size:13px;color:var(--muted)}
+  .flow .connector{width:30px;display:flex;justify-content:center}
+  .flow .connector .ln{width:2px;height:14px;background:#dcdcec}
+  .loopnote{margin:10px 0 4px;padding:8px 12px;border-radius:8px;background:var(--accent-soft);font-size:13px;color:var(--accent);font-weight:600}
+  /* sequence */
+  .seq{font-family:var(--mono);font-size:12.5px;background:var(--code-bg);color:#c9d1d9;border-radius:12px;padding:18px 20px;
+       overflow-x:auto;line-height:1.7;margin:18px 0;white-space:pre}
+  .seq .c{color:#7ee787} .seq .k{color:#79c0ff} .seq .m{color:#d2a8ff} .seq .e{color:#ffa657}
+  /* tables */
+  table{width:100%;border-collapse:collapse;margin:18px 0;font-size:13.5px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:#f6f6fb;font-weight:700;font-size:13px}
+  td code{font-size:12.5px}
+  tr:nth-child(even) td{background:#fcfcfe}
+  /* mvp cards */
+  .cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--panel)}
+  .card .t{font-weight:700;font-size:14px;color:var(--accent);display:flex;align-items:center;gap:8px}
+  .card .t .i{width:24px;height:24px;border-radius:7px;background:var(--accent-soft);display:flex;align-items:center;justify-content:center;font-size:13px}
+  .card p{font-size:13px;color:var(--muted);margin:8px 0 0}
+  .pill{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px;background:#f3f4fb;color:#5b5d7a;margin-right:6px}
+  .end{text-align:center;padding:40px 0 0;color:var(--muted)}
+  .end .big{font-size:20px;color:var(--ink);font-weight:700}
+  @media(max-width:980px){
+    nav.toc{display:none}
+    .wrap{padding:0 18px}
+    .cards{grid-template-columns:1fr}
+    .hero h1{font-size:27px}
+  }
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div class="wrap">
+
+<!-- ============ 侧边导航 ============ -->
+<nav class="toc" id="toc">
+  <p class="brand"><span>π</span> Pi 架构学习指南</p>
+  <p class="sub">从头到尾 · 顺序推进</p>
+  <a href="#s0"><span class="n">0</span>导读 · 心智模型</a>
+  <a href="#s1"><span class="n">1</span>全局架构与分层</a>
+  <a href="#s2"><span class="n">2</span>统一消息格式</a>
+  <a href="#s3"><span class="n">3</span>流式事件 · EventStream</a>
+  <a href="#s4"><span class="n">4</span>LLM 入口与 Provider</a>
+  <a href="#s5"><span class="n">5</span>★ 主链路核心循环</a>
+  <a href="#s6"><span class="n">6</span>调 LLM 的转换边界</a>
+  <a href="#s7"><span class="n">7</span>工具执行三段式</a>
+  <a href="#s8"><span class="n">8</span>Agent 类 · 状态封装</a>
+  <a href="#s9"><span class="n">9</span>工具系统</a>
+  <a href="#s10"><span class="n">10</span>系统提示组装</a>
+  <a href="#s11"><span class="n">11</span>Harness · 会话与压缩</a>
+  <a href="#s12"><span class="n">12</span>端到端时序图</a>
+  <a href="#s13"><span class="n">13</span>动手：简化版路线</a>
+</nav>
+
+<!-- ============ 正文 ============ -->
+<main>
+
+<!-- HERO -->
+<div class="hero" id="s0">
+  <span class="kicker">Agent 工程精进 · 调研学习</span>
+  <h1>Pi Agent Harness 核心架构<br>从头到尾学习指南</h1>
+  <p class="lead">理解一个「自我可扩展编码 agent」的主链路：消息 → LLM 流 → 工具 → 回灌 → 再循环。</p>
+  <p class="lead">读完你能亲手写出一个 300–500 行的简化版。</p>
+  <p class="meta">基于 earendil-works/pi 源码（v0.0.3）· 全文「文件:行号」均可对照原码 · 建议顺序阅读</p>
+</div>
+
+<div class="box key">
+  <div class="h">⌖ 一句话心智模型（先记住它，后面都是细节）</div>
+  <p>Pi 的「主链路」就是一句循环：<strong>把对话消息转成 LLM 请求 → 流式解析回包 → 执行模型要的工具 → 把工具结果塞回对话 → 再请求一次</strong>，直到模型不再要求工具。外面包了三层：统一多厂商 LLM 接口、带状态的 agent 循环、具体工具 + 会话持久化 + CLI。</p>
+</div>
+
+<p style="color:var(--muted);font-size:14px">本指南按「<strong>数据结构 → 流机制 → 抽象入口 → 核心循环 → 工具 → 状态 → 应用层 → 进阶 → 时序总览 → 动手</strong>」的顺序推进。每一站都建立在上一站之上，不要跳读第 5 站之前的内容——它是循环的地基。</p>
+
+<!-- ============ 1 ============ -->
+<section id="s1">
+  <h2><span class="num">1</span>全局架构与分层</h2>
+  <p class="tag">先看清楚有哪几层、依赖方向、各层职责</p>
+
+  <p>Pi 是一个 npm monorepo，4 个包，依赖<strong>单向自底向上</strong>。下层完全不知道上层的存在，这是它能保持「核心极小、靠扩展生长」的关键。</p>
+
+  <div class="stack">
+    <div class="layer L-app">
+      <div class="lh"><span class="badge">应用层</span> pi-coding-agent · CLI / 工具实现 / 会话编排</div>
+      <div class="desc">内置 bash/read/edit/write 工具、系统提示组装、TUI 交互、会话编排（agent-session.ts 有 3148 行）</div>
+      <div class="files"><span>core/tools/*.ts</span><span>core/system-prompt.ts</span><span>core/agent-session.ts</span><span>modes/interactive/*</span></div>
+    </div>
+    <div class="arrowdown">▲ 依赖</div>
+    <div class="layer L-rt">
+      <div class="lh"><span class="badge">运行时层</span> pi-agent-core · agent 运行时</div>
+      <div class="desc">★ 主链路循环、Agent 状态封装、会话树持久化、上下文压缩、系统提示模板</div>
+      <div class="files"><span>agent-loop.ts ★748行</span><span>agent.ts</span><span>harness/*</span><span>types.ts</span></div>
+    </div>
+    <div class="arrowdown">▲ 依赖</div>
+    <div class="layer L-ai">
+      <div class="lh"><span class="badge">LLM 抽象层</span> pi-ai · 统一多厂商 LLM API</div>
+      <div class="desc">抹平 Anthropic / OpenAI / Google / Bedrock 差异，统一消息格式 + 流式事件协议 + 工具格式</div>
+      <div class="files"><span>stream.ts</span><span>types.ts</span><span>utils/event-stream.ts</span><span>providers/*</span></div>
+    </div>
+    <div class="arrowdown" style="opacity:.4">▲</div>
+    <div class="layer L-tui">
+      <div class="lh"><span class="badge">辅助</span> pi-tui · 终端 UI 库（差分渲染）</div>
+      <div class="desc">与主链路无关，纯渲染。学习主链路时可完全忽略。</div>
+    </div>
+  </div>
+
+  <div class="box key">
+    <div class="h">⌖ 设计哲学（官方文档原话）</div>
+    <p>"Pi is a minimal terminal coding harness. It is designed to stay small at the core while being extended through TypeScript extensions, skills, prompt templates, themes."</p>
+    <p style="margin-top:8px"><strong>核心极小，靠 extension / skill / hook 扩展。</strong>这意味着你写简化版时，只要抓住那个「小核心」（第 2–8 站），就抓住了 80%。</p>
+  </div>
+
+  <p>每个包对外暴露什么，看它的入口文件即可：<a class="ref">packages/ai/src/base.ts</a>、<a class="ref">packages/agent/src/base.ts</a>。</p>
+</section>
+
+<!-- ============ 2 ============ -->
+<section id="s2">
+  <h2><span class="num">2</span>统一消息格式：地基中的地基</h2>
+  <p class="tag">一切的起点 —— 对话用什么数据结构表示</p>
+
+  <p>整个系统流动的「血液」是 <code>Message</code>。它是三种角色之一的联合类型。<strong>先理解数据，再理解流程。</strong></p>
+
+  <div class="codewrap">
+    <div class="cap"><span class="file">packages/ai/src/types.ts</span><span class="loc">L293–324</span></div>
+<pre><code class="language-typescript">export type Message = UserMessage | AssistantMessage | ToolResultMessage;
+
+export interface UserMessage {
+  role: "user";
+  content: string | (TextContent | ImageContent)[];
+  timestamp: number;
+}
+
+export interface AssistantMessage {
+  role: "assistant";
+  content: (TextContent | ThinkingContent | ToolCall)[];  // ★ 多块混合
+  api: Api; provider: Provider; model: string;
+  usage: Usage;            // token 用量 + 成本
+  stopReason: StopReason;  // "stop"|"length"|"toolUse"|"error"|"aborted"
+  errorMessage?: string;
+  timestamp: number;
+}
+
+export interface ToolResultMessage&lt;TDetails = any&gt; {
+  role: "toolResult";
+  toolCallId: string;   // ★ 与发起调用的 ToolCall.id 对应
+  toolName: string;
+  content: (TextContent | ImageContent)[];  // 给模型看的结果
+  details?: TDetails;   // 给 UI/日志的结构化数据，不进 LLM
+  isError: boolean;
+  timestamp: number;
+}</code></pre>
+  </div>
+
+  <p>所有「内容」都是带 <code>type</code> 字段的<strong>块（content block）</strong>：</p>
+  <div class="codewrap">
+    <div class="cap"><span class="file">packages/ai/src/types.ts</span><span class="loc">L244–272</span></div>
+<pre><code class="language-typescript">interface TextContent     { type: "text";     text: string; }
+interface ThinkingContent { type: "thinking"; thinking: string; thinkingSignature?: string; redacted?: boolean; }
+interface ImageContent    { type: "image";    data: string; mimeType: string; }   // data = base64
+interface ToolCall        { type: "toolCall"; id: string; name: string; arguments: Record&lt;string, any&gt;; }</code></pre>
+  </div>
+
+  <div class="box key">
+    <div class="h">⌖ 三个必须吃透的设计点</div>
+    <p><strong>1. assistant 天然是「多块混合」</strong>：一条 assistant 消息可同时含 thinking、text、和多个 toolCall。</p>
+    <p><strong>2. 工具调用与工具结果分两条消息</strong>：模型发出 <code>ToolCall</code>（在 assistant 里），你执行后产出独立的一条 <code>ToolResultMessage</code>，用 <code>toolCallId</code> 关联。这与 Anthropic/OpenAI 的 API 形态一致，转换最省事。</p>
+    <p><strong>3. <code>content</code> vs <code>details</code> 分离</strong>：<code>content</code> 给模型，<code>details</code> 给界面/日志。两条上下文互不污染——这是贯穿全局的约定。</p>
+  </div>
+
+  <p><code>stopReason</code> 里最关键的是 <code>"toolUse"</code>：它表示「模型想调工具，需要你执行后继续」。<strong>这就是循环要不要继续转的信号。</strong></p>
+</section>
+
+<!-- ============ 3 ============ -->
+<section id="s3">
+  <h2><span class="num">3</span>流式事件协议 + EventStream</h2>
+  <p class="tag">流的地基 —— 调 LLM 拿到的不是 Promise，是事件流</p>
+
+  <p>调用 LLM 返回的是一个<strong>可异步迭代的事件流</strong>。每个增量事件都携带一份「累积到当前的完整消息 <code>partial</code>」，上层可以直接拿去替换渲染，不用自己拼。</p>
+
+  <div class="codewrap">
+    <div class="cap"><span class="file">packages/ai/src/types.ts</span><span class="loc">L368–381</span></div>
+<pre><code class="language-typescript">export type AssistantMessageEvent =
+  | { type: "start";          partial: AssistantMessage }
+  | { type: "text_delta";     contentIndex; delta: string; partial }
+  | { type: "thinking_delta"; contentIndex; delta: string; partial }
+  | { type: "toolcall_delta"; contentIndex; delta: string; partial }
+  | { type: "toolcall_end";   contentIndex; toolCall: ToolCall; partial }
+  //  ...对应的 *_start / *_end 事件省略
+  | { type: "done";  reason: "stop"|"length"|"toolUse"; message: AssistantMessage }
+  | { type: "error"; reason: "aborted"|"error";        error:   AssistantMessage };</code></pre>
+  </div>
+
+  <div class="box warn">
+    <div class="h">⚠ 协议合约（自己实现时必须遵守）</div>
+    <p>① 第一个事件必为 <code>start</code>；② 中间是各种 <code>*_delta</code>；③ 必须以 <code>done</code> 或 <code>error</code> 终止；④ <strong>错误不抛异常</strong>，而是编码进流——以 <code>error</code> 事件 + <code>stopReason:"error"/"aborted"</code> 的消息结束。这样上层永远只处理事件，不用到处 try/catch。</p>
+  </div>
+
+  <p>承载协议的是一个通用小工具 <code>EventStream&lt;T,R&gt;</code>。全文仅 67 行，<strong>建议原样照抄进你的项目</strong>——它是整个流式设计的基石。一份数据支持两种消费方式：<code>for await</code> 拿增量，或 <code>.result()</code> 只等最终结果。</p>
+
+  <div class="codewrap">
+    <div class="cap"><span class="file">packages/ai/src/utils/event-stream.ts</span><span class="loc">L4–67（核心）</span></div>
+<pre><code class="language-typescript">export class EventStream&lt;T, R = T&gt; implements AsyncIterable&lt;T&gt; {
+  private queue: T[] = [];
+  private waiting: ((v: IteratorResult&lt;T&gt;) =&gt; void)[] = [];
+  private done = false;
+  private resolveFinalResult!: (r: R) =&gt; void;
+
+  constructor(private isComplete:(e:T)=&gt;boolean, private extractResult:(e:T)=&gt;R){
+    this.finalResultPromise = new Promise(res =&gt; this.resolveFinalResult = res);
+  }
+
+  push(event: T): void {
+    if (this.done) return;
+    if (this.isComplete(event)) {            // 命中终止事件
+      this.done = true;
+      this.resolveFinalResult(this.extractResult(event));
+    }
+    const waiter = this.waiting.shift();     // 有消费者在等 → 直接投递，否则入队
+    if (waiter) waiter({ value: event, done: false });
+    else this.queue.push(event);
+  }
+
+  async *[Symbol.asyncIterator](): AsyncIterator&lt;T&gt; {   // 支持 for await...of
+    while (true) {
+      if (this.queue.length) yield this.queue.shift()!;
+      else if (this.done) return;
+      else { const r = await new Promise&lt;IteratorResult&lt;T&gt;&gt;(res =&gt; this.waiting.push(res));
+             if (r.done) return; yield r.value; }
+    }
+  }
+
+  result(): Promise&lt;R&gt; { return this.finalResultPromise; }   // 只等最终结果
+}</code></pre>
+  </div>
+  <p><code>AssistantMessageEventStream</code> 就是 <code>EventStream</code> 的一个特化：<code>isComplete = (e)=&gt; e.type==="done"||e.type==="error"</code>。</p>
+</section>
+
+<!-- ============ 4 ============ -->
+<section id="s4">
+  <h2><span class="num">4</span>LLM 统一入口与 Provider 抽象</h2>
+  <p class="tag">怎么用一种接口对接所有厂商</p>
+
+  <p>上层永远只调一个函数 <code>streamSimple()</code>，它按 <code>model.api</code> 找到注册好的 provider 并转发。整段入口仅 70 行。</p>
+
+  <div class="codewrap">
+    <div class="cap"><span class="file">packages/ai/src/stream.ts</span><span class="loc">L54–61</span></div>
+<pre><code class="language-typescript">export function streamSimple&lt;TApi&gt;(model, context, options?): AssistantMessageEventStream {
+  const provider = resolveApiProvider(model.api);              // 按 api 找 provider
+  return provider.streamSimple(model, context, withEnvApiKey(model, options));
+}
+// 入参三件套：
+//   model:   Model&lt;TApi&gt;  模型元数据(id/api/定价/上下文窗口/是否支持 reasoning)
+//   context: { systemPrompt?, messages: Message[], tools?: Tool[] }
+//   options: { apiKey, signal, reasoning, ... }</code></pre>
+  </div>
+
+  <p>一个 provider 只需实现极简接口：</p>
+  <div class="codewrap">
+    <div class="cap"><span class="file">packages/ai/src/api-registry.ts</span><span class="loc">L23–27</span></div>
+<pre><code class="language-typescript">export interface ApiProvider&lt;TApi, TOptions&gt; {
+  api: TApi;
+  stream:       (model, context, options?) =&gt; AssistantMessageEventStream;
+  streamSimple: (model, context, options?) =&gt; AssistantMessageEventStream;
+}
+// 注册：registerApiProvider({ api: "anthropic-messages", stream, streamSimple })</code></pre>
+  </div>
+
+  <p>provider 内部（以 <a class="ref">providers/anthropic.ts</a>，1251 行为例）只做三件事：</p>
+  <ol>
+    <li><strong>构造厂商请求</strong>：统一 <code>Message[]</code> → Anthropic <code>MessageParam[]</code>；统一 <code>Tool[]</code> → Anthropic <code>tools</code>；处理 system / thinking / cache_control。</li>
+    <li><strong>解析 SSE 流 → 翻译成统一事件</strong>：把厂商的 <code>content_block_start/delta/stop</code> 翻成 <code>text_delta / toolcall_delta / ...</code> 推进 <code>EventStream</code>；工具参数 JSON 用 <code>parseStreamingJson()</code> 增量解析。</li>
+    <li><strong>映射 stopReason / usage</strong>：<code>end_turn→stop</code>、<code>tool_use→toolUse</code>、<code>max_tokens→length</code>。</li>
+  </ol>
+
+  <div class="box do">
+    <div class="h">✎ 对你的启示</div>
+    <p>简化版只做 <strong>1 个</strong> provider（直接用 Anthropic 或 OpenAI 官方 SDK 拿 SSE）。但务必保留「provider 内部把厂商事件翻译成你自己的统一事件」这条边界——否则厂商细节会污染上层循环，以后想换厂商就得重写。想看最简实现，读 <a class="ref">providers/faux.ts</a>（测试用假 provider，499 行，最清楚地展示了接口契约）。</p>
+  </div>
+
+  <h4>工具定义 Tool（用 TypeBox 描述参数）</h4>
+  <div class="codewrap">
+    <div class="cap"><span class="file">packages/ai/src/types.ts</span><span class="loc">L349–353</span></div>
+<pre><code class="language-typescript">export interface Tool&lt;TParameters extends TSchema = TSchema&gt; {
+  name: string;
+  description: string;
+  parameters: TParameters;   // TypeBox schema，JSON-Schema 兼容
+}
+// LLM 回包里的 tool call 经 validateToolArguments() 按 schema 校验 + 类型强制转换(Value.Convert)</code></pre>
+  </div>
+</section>
+
+<!-- ============ 5 ★ ============ -->
+<section id="s5" class="star">
+  <h2><span class="num">5</span>★ 主链路核心循环：agent-loop.ts</h2>
+  <p class="tag">全篇最重要的一站 —— 这就是「主链路」本身</p>
+
+  <p><a class="ref">packages/agent/src/agent-loop.ts</a>（748 行）就是 agent 的心脏。它是<strong>纯函数式</strong>的：输入消息+上下文+配置，输出新消息，全程通过 <code>emit(event)</code> 广播进度。先看它用的数据结构：</p>
+
+  <div class="codewrap">
+    <div class="cap"><span class="file">packages/agent/src/types.ts</span><span class="loc">L344–399</span></div>
+<pre><code class="language-typescript">export interface AgentContext {           // 传给循环的上下文快照
+  systemPrompt: string;
+  messages: AgentMessage[];
+  tools?: AgentTool&lt;any&gt;[];
+}
+export interface AgentTool&lt;TParams, TDetails&gt; extends Tool&lt;TParams&gt; {
+  label: string;
+  execute: (toolCallId, params, signal?, onUpdate?) =&gt; Promise&lt;AgentToolResult&lt;TDetails&gt;&gt;;
+  executionMode?: "sequential" | "parallel";
+}
+export interface AgentToolResult&lt;T&gt; {
+  content: (TextContent | ImageContent)[];  // 给模型
+  details: T;                               // 给 UI/日志
+  terminate?: boolean;                      // 提示：本批工具后停止
+}</code></pre>
+  </div>
+
+  <h3>控制流：双层循环</h3>
+  <p>这是整个 agent 自主性的来源。先看「人话版」流程图，再看代码。</p>
+
+  <div class="flow">
+    <div class="loopnote">外层 while(true) —— 应对「agent 本来要停了，但 followUp 队列还有消息」</div>
+    <div class="step"><div class="dot">1</div><div class="bd"><b>注入 pending 消息</b><div class="d">把 steering（用户中途插话）消息 push 进 context</div></div></div>
+    <div class="connector"><div class="ln"></div></div>
+    <div class="step"><div class="dot alt">2</div><div class="bd"><b>streamAssistantResponse → 调 LLM</b><div class="d">流式拿到一条完整的 AssistantMessage（含 thinking/text/toolCall 块）</div></div></div>
+    <div class="connector"><div class="ln"></div></div>
+    <div class="step"><div class="dot stop">3</div><div class="bd"><b>若 stopReason ∈ {error, aborted}</b><div class="d">emit turn_end + agent_end，结束</div></div></div>
+    <div class="connector"><div class="ln"></div></div>
+    <div class="step"><div class="dot">4</div><div class="bd"><b>提取 toolCalls = content.filter(type==="toolCall")</b></div></div>
+    <div class="connector"><div class="ln"></div></div>
+    <div class="step"><div class="dot">5</div><div class="bd"><b>若有 toolCall：executeToolCalls → toolResults[]</b><div class="d">把每个 toolResult push 进 context；hasMoreToolCalls = !terminate</div></div></div>
+    <div class="connector"><div class="ln"></div></div>
+    <div class="step"><div class="dot">6</div><div class="bd"><b>emit turn_end · prepareNextTurn? · shouldStopAfterTurn?</b><div class="d">可在此换 model / thinkingLevel / 优雅停止</div></div></div>
+    <div class="connector"><div class="ln"></div></div>
+    <div class="step"><div class="dot stop">↺</div><div class="bd"><b>还有工具结果 → 回到步骤 1 再问一轮</b><div class="d">没有工具调用、没有 steering、没有 followUp → 结束循环，emit agent_end</div></div></div>
+  </div>
+
+  <div class="box key">
+    <div class="h">⌖ 理解关键（只记这一条也够本）</div>
+    <p><strong>「有工具调用 → 执行 → 结果塞回 → 再问一轮」就是 agent 自主循环的全部魔法。</strong>模型 <code>stopReason==="toolUse"</code> 时 content 里有 toolCall，执行完把结果塞回去再 <code>stream</code> 一次，直到模型不再要工具（<code>stopReason==="stop"</code>）。一个 <strong>turn</strong> = 一次 assistant 响应 + 它触发的工具执行。</p>
+  </div>
+
+  <div class="codewrap">
+    <div class="cap"><span class="file">packages/agent/src/agent-loop.ts</span><span class="loc">L170–266（runLoop 精简）</span></div>
+<pre><code class="language-typescript">while (true) {                                  // 外层：followUp
+  let hasMoreToolCalls = true;
+  while (hasMoreToolCalls || pendingMessages.length &gt; 0) {   // 内层：工具循环
+    // 1. 注入 steering / pending 消息
+    for (const m of pendingMessages) { currentContext.messages.push(m); newMessages.push(m); }
+    pendingMessages = [];
+
+    // 2. 调 LLM，流式拿完整 assistant 消息
+    const message = await streamAssistantResponse(currentContext, config, signal, emit, streamFn);
+    newMessages.push(message);
+
+    // 3. 失败：编码进消息，正常收尾
+    if (message.stopReason === "error" || message.stopReason === "aborted") {
+      await emit({ type: "turn_end", message, toolResults: [] });
+      await emit({ type: "agent_end", messages: newMessages }); return;
+    }
+
+    // 4-5. 有工具调用就执行，结果塞回
+    const toolCalls = message.content.filter(c =&gt; c.type === "toolCall");
+    const toolResults = [];
+    hasMoreToolCalls = false;
+    if (toolCalls.length &gt; 0) {
+      const batch = await executeToolCalls(currentContext, message, config, signal, emit);
+      toolResults.push(...batch.messages);
+      hasMoreToolCalls = !batch.terminate;            // ★ 有结果就还要再问
+      for (const r of toolResults) { currentContext.messages.push(r); newMessages.push(r); }
+    }
+    await emit({ type: "turn_end", message, toolResults });
+
+    // 6. 钩子：换模型 / 优雅停止 / 取 steering 消息
+    /* prepareNextTurn?() ; if (shouldStopAfterTurn?()) return; */
+    pendingMessages = (await config.getSteeringMessages?.()) || [];
+  }
+  // 内层退出：检查 followUp 队列
+  const followUp = (await config.getFollowUpMessages?.()) || [];
+  if (followUp.length &gt; 0) { pendingMessages = followUp; continue; }
+  break;
+}
+await emit({ type: "agent_end", messages: newMessages });</code></pre>
+  </div>
+
+  <div class="box do">
+    <div class="h">✎ 简化版怎么砍</div>
+    <p><code>steering</code> / <code>followUp</code> 双队列是 pi 的高级特性（干活中途插话 / 停下后继续）。<strong>简化版直接砍掉这两个队列，把双层循环压成单层即可</strong>（第 13 站有伪代码）。核心的「工具→执行→再问」一行都不能少。</p>
+  </div>
+</section>
+
+<!-- ============ 6 ============ -->
+<section id="s6">
+  <h2><span class="num">6</span>调 LLM 的转换边界：streamAssistantResponse</h2>
+  <p class="tag">AgentMessage[] → Message[] 的唯一出口</p>
+
+  <p>这是循环里唯一把内部消息转成 LLM 消息、并消费流式事件的地方。三步：<strong>裁剪上下文 → 转换格式 → 消费事件流</strong>。</p>
+
+  <div class="codewrap">
+    <div class="cap"><span class="file">packages/agent/src/agent-loop.ts</span><span class="loc">L275–368（精简）</span></div>
+<pre><code class="language-typescript">async function streamAssistantResponse(context, config, signal, emit, streamFn) {
+  // ① 可选：在 AgentMessage 层裁剪/注入上下文（上下文窗口管理）
+  let messages = context.messages;
+  if (config.transformContext) messages = await config.transformContext(messages, signal);
+
+  // ② AgentMessage[] → Message[]：过滤掉 UI-only 消息，只留 LLM 能懂的
+  const llmMessages = await config.convertToLlm(messages);
+  const llmContext = { systemPrompt: context.systemPrompt, messages: llmMessages, tools: context.tools };
+
+  // ③ 调 provider，消费事件流
+  const response = streamFn(config.model, llmContext, { ...config, apiKey, signal });
+  let partial = null, added = false;
+  for await (const event of response) {
+    switch (event.type) {
+      case "start":  partial = event.partial; context.messages.push(partial); added = true;
+                     await emit({ type: "message_start", message: {...partial} }); break;
+      case "text_delta": case "toolcall_delta": /* ...所有 *_delta/*_start/*_end */
+        partial = event.partial;
+        context.messages[context.messages.length-1] = partial;   // 就地替换为最新累积版
+        await emit({ type: "message_update", assistantMessageEvent: event, message: {...partial} }); break;
+      case "done": case "error":
+        const final = await response.result();
+        context.messages[context.messages.length-1] = final;
+        await emit({ type: "message_end", message: final });
+        return final;
+    }
+  }
+}</code></pre>
+  </div>
+
+  <p><code>convertToLlm</code> 的默认实现就一行——只保留三种标准角色：</p>
+  <div class="codewrap">
+    <div class="cap"><span class="file">packages/agent/src/agent.ts</span><span class="loc">L31–35</span></div>
+<pre><code class="language-typescript">function defaultConvertToLlm(messages: AgentMessage[]): Message[] {
+  return messages.filter(m =&gt; m.role === "user" || m.role === "assistant" || m.role === "toolResult");
+}</code></pre>
+  </div>
+  <div class="box key">
+    <div class="h">⌖ 为什么要这层转换？</div>
+    <p>应用层可以往 transcript 里塞「自定义消息」（如压缩摘要、UI 通知、状态提示）。这些 <code>AgentMessage</code> 不该原样发给 LLM。<code>convertToLlm</code> 就是决定「哪些进 LLM、哪些过滤、自定义类型如何转成 user/assistant」的唯一关口。简化版若不需要自定义消息，用默认一行实现即可。</p>
+  </div>
+</section>
+
+<!-- ============ 7 ============ -->
+<section id="s7">
+  <h2><span class="num">7</span>工具执行三段式 + 钩子</h2>
+  <p class="tag">prepare → execute → finalize，外加两个拦截点</p>
+
+  <p><code>executeToolCalls</code> 支持 sequential / parallel（默认 parallel）。无论哪种，<strong>每个工具调用都走同样的三段式</strong>：</p>
+
+  <div class="flow">
+    <div class="step"><div class="dot">A</div><div class="bd"><b>prepareToolCall</b><div class="d">找到 tool（找不到→立即 error 结果）→ prepareArguments 修整 → validateToolArguments 按 schema 校验 → <span style="color:var(--accent)">beforeToolCall 钩子（权限审批，返回 {block:true} 就拦截）</span></div></div></div>
+    <div class="connector"><div class="ln"></div></div>
+    <div class="step"><div class="dot alt">B</div><div class="bd"><b>executePreparedToolCall</b><div class="d">tool.execute(id, args, signal, onUpdate)；onUpdate 推 tool_execution_update（流式工具进度）；<strong>异常被捕获→转 error 结果，不让单个工具崩掉整个循环</strong></div></div></div>
+    <div class="connector"><div class="ln"></div></div>
+    <div class="step"><div class="dot">C</div><div class="bd"><b>finalizeExecutedToolCall</b><div class="d"><span style="color:var(--accent)">afterToolCall 钩子（可改写 content/details/isError/terminate）</span> → createToolResultMessage 组装成带 toolCallId 的 ToolResultMessage</div></div></div>
+  </div>
+
+  <div class="codewrap">
+    <div class="cap"><span class="file">packages/agent/src/agent-loop.ts</span><span class="loc">L562–626（prepareToolCall 精简）</span></div>
+<pre><code class="language-typescript">async function prepareToolCall(ctx, assistantMessage, toolCall, config, signal) {
+  const tool = ctx.tools?.find(t =&gt; t.name === toolCall.name);
+  if (!tool) return { kind:"immediate", result: errorResult(`Tool ${toolCall.name} not found`), isError:true };
+  try {
+    const prepared = prepareToolCallArguments(tool, toolCall);
+    const validatedArgs = validateToolArguments(tool, prepared);   // schema 校验 + 强转
+    if (config.beforeToolCall) {                                   // ★ 权限钩子
+      const before = await config.beforeToolCall({ assistantMessage, toolCall, args: validatedArgs, context: ctx }, signal);
+      if (before?.block) return { kind:"immediate", result: errorResult(before.reason ?? "blocked"), isError:true };
+    }
+    return { kind:"prepared", toolCall, tool, args: validatedArgs };
+  } catch (e) {
+    return { kind:"immediate", result: errorResult(String(e)), isError:true };   // 校验失败也编码成结果
+  }
+}</code></pre>
+  </div>
+
+  <p><strong>parallel 模式的精妙</strong>（<a class="ref">agent-loop.ts:451–516</a>）：先<strong>顺序</strong> prepare（保证审批顺序确定），再 <code>Promise.all</code> <strong>并发</strong> execute，最后<strong>按 assistant 里的原始顺序</strong>产出 toolResult。兼顾并发性能与结果顺序稳定。</p>
+
+  <div class="box warn">
+    <div class="h">⚠ 两个容错细节，照抄</div>
+    <p><strong>1. 工具异常不抛、转 error 结果</strong>：单个工具失败只产出一条 isError 的 toolResult，循环继续——模型能看到错误并自行纠正。</p>
+    <p><strong>2. 批量终止条件</strong>：只有当一批工具<strong>全部</strong> <code>terminate===true</code> 时才提前结束循环（<code>shouldTerminateToolBatch</code>）。单个工具说停不算数。</p>
+  </div>
+</section>
+
+<!-- ============ 8 ============ -->
+<section id="s8">
+  <h2><span class="num">8</span>Agent 类：给纯循环加上状态</h2>
+  <p class="tag">runAgentLoop 是无状态函数，Agent 在外面管状态与生命周期</p>
+
+  <p><code>runAgentLoop</code> 不持有任何状态。<a class="ref">packages/agent/src/agent.ts</a>（557 行）的 <code>Agent</code> 类在外面包了一层：<strong>持有 transcript、管理生命周期与中断、维护队列、把自己打包成 config 喂给循环、消费事件更新 state 并转发给订阅者。</strong></p>
+
+  <div class="codewrap">
+    <div class="cap"><span class="file">packages/agent/src/agent.ts</span><span class="loc">类结构概览</span></div>
+<pre><code class="language-typescript">class Agent {
+  private _state;                         // systemPrompt / model / tools / messages / isStreaming...
+  private steeringQueue; private followUpQueue;   // 两个待注入队列
+
+  subscribe(listener) {...}               // UI 订阅事件
+  steer(message)  { this.steeringQueue.enqueue(message); }   // 干活中途插话
+  followUp(message){ this.followUpQueue.enqueue(message); }  // 停下后继续
+  abort() { this.activeRun?.abortController.abort(); }       // Ctrl-C
+
+  async prompt(input) {                   // 启动一次 run（同时只允许一个）
+    const messages = this.normalizePromptInput(input);
+    await this.runWithLifecycle(async (signal) =&gt;
+      runAgentLoop(messages, this.createContextSnapshot(), this.createLoopConfig(),
+                   (event) =&gt; this.processEvents(event), signal, this.streamFn));
+  }
+
+  private async processEvents(event) {    // 消费循环事件 → 更新 state → 转发订阅者
+    if (event.type === "message_end") this._state.messages.push(event.message);
+    // ...tool_execution_start/end 维护 pendingToolCalls 等
+    for (const l of this.listeners) await l(event, signal);
+  }
+}</code></pre>
+  </div>
+
+  <h4>AgentLoopConfig：循环的全部「可插拔点」</h4>
+  <p>所有钩子都在 <a class="ref">types.ts:135–277</a>。这是理解 pi 灵活性的钥匙：</p>
+  <table>
+    <tr><th>钩子</th><th>作用</th><th>简化版</th></tr>
+    <tr><td><code>convertToLlm</code> <span class="pill">必填</span></td><td>AgentMessage[] → Message[]</td><td>用默认一行</td></tr>
+    <tr><td><code>transformContext</code></td><td>LLM 调用前裁剪/注入上下文（窗口管理）</td><td>可省</td></tr>
+    <tr><td><code>beforeToolCall</code></td><td>工具执行前审批/拦截（<strong>权限系统挂这</strong>）</td><td>建议保留</td></tr>
+    <tr><td><code>afterToolCall</code></td><td>工具结果改写</td><td>可省</td></tr>
+    <tr><td><code>shouldStopAfterTurn</code></td><td>每 turn 后是否优雅停止（如上下文将满）</td><td>可省</td></tr>
+    <tr><td><code>prepareNextTurn</code></td><td>下一轮换 model / thinking level / context</td><td>可省</td></tr>
+    <tr><td><code>getSteeringMessages</code> / <code>getFollowUpMessages</code></td><td>取队列消息</td><td>砍掉</td></tr>
+    <tr><td><code>getApiKey</code></td><td>动态解析 key（应对 OAuth token 过期）</td><td>可省</td></tr>
+  </table>
+
+  <h4>事件系统：逻辑与渲染分离的关键</h4>
+  <div class="codewrap">
+    <div class="cap"><span class="file">packages/agent/src/types.ts</span><span class="loc">L408–423</span></div>
+<pre><code class="language-typescript">export type AgentEvent =
+  | { type: "agent_start" } | { type: "agent_end"; messages }
+  | { type: "turn_start" }  | { type: "turn_end"; message; toolResults }
+  | { type: "message_start"; message } | { type: "message_update"; message; assistantMessageEvent }
+  | { type: "message_end"; message }
+  | { type: "tool_execution_start"; toolCallId; toolName; args }
+  | { type: "tool_execution_update"; ...; partialResult }
+  | { type: "tool_execution_end"; toolCallId; toolName; result; isError };</code></pre>
+  </div>
+  <div class="box do">
+    <div class="h">✎ 这是必抄的工程实践</div>
+    <p>UI <strong>只订阅事件、不碰循环逻辑</strong>。循环每到关键点就 <code>emit</code> 一个事件。这样换 CLI / Web / 测试桩，循环代码一行不用动。自己写时务必照搬这个「事件驱动」骨架。</p>
+  </div>
+</section>
+
+<!-- ============ 9 ============ -->
+<section id="s9">
+  <h2><span class="num">9</span>工具系统（应用层）</h2>
+  <p class="tag">真正能读文件、跑命令、改代码的部分</p>
+
+  <h4>两种工具类型，别混淆</h4>
+  <table>
+    <tr><th></th><th><code>AgentTool</code>（pi-agent-core）</th><th><code>ToolDefinition</code>（coding-agent）</th></tr>
+    <tr><td>用途</td><td>循环真正调用的执行体</td><td>AgentTool + UI 渲染</td></tr>
+    <tr><td>字段</td><td>name/description/parameters/execute</td><td>再加 renderCall/renderResult/promptSnippet/promptGuidelines</td></tr>
+    <tr><td>简化版</td><td><strong>只需要这层</strong></td><td>渲染字段全砍</td></tr>
+  </table>
+  <p>两者用 <code>wrapToolDefinition()</code> 转换。简化版直接用 <code>AgentTool</code> 那一层即可。</p>
+
+  <h4>内置工具实现样例（参数都用 TypeBox）</h4>
+  <div class="codewrap">
+    <div class="cap"><span class="file">packages/coding-agent/src/core/tools/bash.ts · read.ts · edit.ts</span><span class="loc">参数 schema 节选</span></div>
+<pre><code class="language-typescript">// bash —— spawn 子进程，OutputAccumulator 流式累积 + 超长落临时文件 + 截断
+const bashSchema = Type.Object({
+  command: Type.String({ description: "Bash command to execute" }),
+  timeout: Type.Optional(Type.Number({ description: "Timeout in seconds" })),
+});
+// read —— offset/limit 行范围；图片自动转 ImageContent；超长截断
+const readSchema = Type.Object({
+  path:   Type.String({ description: "Path to the file to read" }),
+  offset: Type.Optional(Type.Number()), limit: Type.Optional(Type.Number()),
+});
+// edit —— 每条 edit 对「原始文件」精确匹配替换（非增量），返回 unified diff
+const editSchema = Type.Object({
+  path:  Type.String(),
+  edits: Type.Array(Type.Object({ oldText: Type.String(), newText: Type.String() })),
+});
+
+// execute 返回值统一形态：
+//   { content: [{ type:"text", text: 给模型看的输出 }],
+//     details: { ...给 UI/日志的结构化数据，不进 LLM } }</code></pre>
+  </div>
+
+  <h4>工具权限/审批：三层防线</h4>
+  <ol>
+    <li><strong>配置层</strong>：<code>noTools</code> / <code>tools</code>（白名单）/ <code>excludeTools</code>（黑名单），构造时过滤。</li>
+    <li><strong>注册层</strong>：<code>isAllowedTool(name)</code> 在刷新工具注册表时再过滤。</li>
+    <li><strong>执行层</strong>：循环的 <code>beforeToolCall</code>（拦截/审批）和 <code>afterToolCall</code>（改写结果）——交互模式的「危险操作确认」就挂在 <code>beforeToolCall</code>。</li>
+  </ol>
+  <div class="box warn">
+    <div class="h">⚠ 安全注意</div>
+    <p>Pi 核心<strong>默认不带沙箱</strong>（README 明说），以当前用户权限运行；隔离靠容器化（Docker / Gondolin micro-VM）。这是「核心极小」哲学的代价。你写简化版时，<code>bash</code>/<code>write</code> 这类工具一定要自己加确认或沙箱，别让模型裸跑 <code>rm -rf</code>。</p>
+  </div>
+</section>
+
+<!-- ============ 10 ============ -->
+<section id="s10">
+  <h2><span class="num">10</span>系统提示组装（真实可抄模板）</h2>
+  <p class="tag">给模型的「开机指令」长什么样</p>
+
+  <p><a class="ref">core/system-prompt.ts</a> 的 <code>buildSystemPrompt()</code> 给出了真实模板。<strong>工具说明随激活的工具集动态生成</strong>，末尾固定追加日期 + cwd 作为环境锚点。</p>
+
+  <div class="codewrap">
+    <div class="cap"><span class="file">packages/coding-agent/src/core/system-prompt.ts</span><span class="loc">L130–171 实际生成结果</span></div>
+<pre><code class="language-markdown">You are an expert coding assistant operating inside pi, a coding agent harness.
+You help users by reading files, executing commands, editing code, and writing new files.
+
+Available tools:
+- read: Read file contents
+- bash: Execute bash commands (ls, grep, find, etc.)
+- edit: Edit files with targeted replacements
+- write: Create or overwrite files
+
+In addition to the tools above, you may have access to other custom tools depending on the project.
+
+Guidelines:
+- &lt;按激活工具动态拼接，如 "Use read to examine files instead of cat or sed."&gt;
+- Be concise in your responses
+- Show file paths clearly when working with files
+
+&lt;project_context&gt;     ← 注入 CLAUDE.md / AGENTS.md 等项目上下文
+...
+&lt;/project_context&gt;
+
+&lt;available_skills&gt; ... &lt;/available_skills&gt;   ← skills 列表（仅 name+description）
+
+Current date: 2026-06-19
+Current working directory: /path/to/cwd</code></pre>
+  </div>
+  <div class="box key">
+    <div class="h">⌖ 三个可直接复用的做法</div>
+    <p>① 每个工具自带 <code>promptSnippet</code>（进 Available tools 列表）和 <code>promptGuidelines</code>（进 Guidelines），系统提示按当前激活工具拼装。② 项目上下文（CLAUDE.md）和 skills 用 XML 标签包裹注入。③ 末尾固定 <code>Current date</code> + <code>cwd</code> 给模型环境锚点。</p>
+  </div>
+</section>
+
+<!-- ============ 11 ============ -->
+<section id="s11">
+  <h2><span class="num">11</span>Harness 层：会话树与上下文压缩（进阶）</h2>
+  <p class="tag">跨多次对话的持久化与上下文治理 —— 简化版可暂不实现</p>
+
+  <p><code>AgentHarness</code>（<a class="ref">harness/agent-harness.ts</a>，1064 行）在 <code>Agent</code> 之上再封装，负责持久化与上下文治理。了解思路即可。</p>
+
+  <h4>会话树 + JSONL 持久化</h4>
+  <p>会话不是线性数组，而是一棵<strong>树</strong>（支持分支 / fork / 回到历史某点重开）。存储用 append-only JSONL：<strong>第 1 行是 session header，之后每行一个 <code>SessionTreeEntry</code></strong>（message / compaction / branch_summary / model_change / leaf 等）。恢复会话时从 leaf 沿 <code>parentId</code> 回溯到 root 重建上下文。崩溃安全、易 diff。</p>
+
+  <h4>上下文压缩（Compaction）</h4>
+  <div class="flow">
+    <div class="step"><div class="dot">1</div><div class="bd"><b>触发</b><div class="d">shouldCompact：contextTokens &gt; contextWindow − reserveTokens（默认 reserve 16384，保留最近 20000 tokens）</div></div></div>
+    <div class="connector"><div class="ln"></div></div>
+    <div class="step"><div class="dot">2</div><div class="bd"><b>选切点</b><div class="d">findCutPoint 在<strong>合法消息边界</strong>切（不能切在工具调用和它的结果之间）</div></div></div>
+    <div class="connector"><div class="ln"></div></div>
+    <div class="step"><div class="dot alt">3</div><div class="bd"><b>生成摘要</b><div class="d">用 LLM 把旧消息总结成结构化 markdown（Goal / Progress / Key Decisions / Next Steps + 读过/改过的文件）。已有摘要时增量更新而非重头来</div></div></div>
+    <div class="connector"><div class="ln"></div></div>
+    <div class="step"><div class="dot">4</div><div class="bd"><b>存为 compaction 节点</b><div class="d">下次重建上下文时 = 一条摘要消息 + firstKeptEntryId 之后的消息</div></div></div>
+  </div>
+  <p>Token 估算用粗略启发式 <code>chars/4</code>，图片按固定值。<a class="ref">harness/compaction/compaction.ts</a>。</p>
+
+  <h4>Skills（按需能力）</h4>
+  <p>skill = 一个目录下的 <code>SKILL.md</code>（frontmatter: name/description + 正文指令）。加载后<strong>只把 name+description 注入系统提示</strong>，模型决定调用时才把完整正文喂进去——本质是「延迟加载的提示词片段」，省 token。简化版可跳过。</p>
+</section>
+
+<!-- ============ 12 ============ -->
+<section id="s12">
+  <h2><span class="num">12</span>端到端时序：把一切串起来</h2>
+  <p class="tag">一次 <code>pi "帮我修复 bug"</code> 从输入到结束</p>
+
+  <div class="seq"><span class="c">用户输入</span>
+  │
+  ├─ CLI 解析 / 加载 model、auth、tools、CLAUDE.md、skills
+  ├─ <span class="k">buildSystemPrompt()</span> 组装系统提示（§10）
+  │
+  └─ <span class="k">AgentSession.prompt(text)</span> → Agent.prompt() → <span class="m">runAgentLoop()</span>
+       ┌──────────────────── 循环开始（§5）────────────────────┐
+       │ <span class="k">streamAssistantResponse</span> (§6):                        │
+       │   convertToLlm(messages) → Message[]                   │
+       │   <span class="k">streamSimple</span>(model, {systemPrompt, messages, tools})│
+       │     → provider 构造厂商请求 → SSE → <span class="e">翻译成统一事件</span> (§4)│
+       │   for await event: 累积 partial，emit message_* → UI   │
+       │   → AssistantMessage（thinking / text / toolCall 块）  │
+       │                                                        │
+       │ 若 content 含 toolCall：<span class="k">executeToolCalls</span> (§7):         │
+       │   <span class="e">beforeToolCall 审批</span> → tool.execute → afterToolCall │
+       │   → ToolResultMessage[]（toolCallId 关联）塞回 context  │
+       │ emit turn_end                                          │
+       │                                                        │
+       │ <span class="e">还有工具结果 → 回到循环顶部，再问一轮 ↺</span>             │
+       └────────────────────────────────────────────────────────┘
+       停止：模型 stopReason="stop"（不再要工具）
+             或 shouldStopAfterTurn / 全部 terminate
+  │
+  ├─ emit <span class="k">agent_end</span> → 全程事件驱动 TUI 渲染（§8）
+  ├─ 消息 append 进 JSONL 会话文件（§11）
+  └─ 上下文将满时 → <span class="k">compaction</span> 压缩历史（§11）</div>
+
+  <div class="box key">
+    <div class="h">⌖ 回看那句心智模型</div>
+    <p>现在再读一遍：<strong>消息 → LLM 流 → 工具 → 回灌 → 再循环</strong>。整张时序图，去掉 CLI/UI/持久化的外围，剩下的就是这一句。你已经理解主链路了。</p>
+  </div>
+</section>
+
+<!-- ============ 13 ============ -->
+<section id="s13" class="star">
+  <h2><span class="num">13</span>动手：写一个简化版的路线图</h2>
+  <p class="tag">从 MVP 到进阶，附取舍清单与伪代码</p>
+
+  <h3>阶段一 · 最小可行内核（约 300–500 行）</h3>
+  <p>抓住这 5 件东西，其余全砍：</p>
+  <div class="cards">
+    <div class="card"><div class="t"><span class="i">1</span>统一消息类型</div><p>UserMessage / AssistantMessage / ToolResultMessage + 4 种 content block（text/thinking/toolCall/image，图片可先不要）。照抄 §2。</p></div>
+    <div class="card"><div class="t"><span class="i">2</span>EventStream</div><p>照抄 §3 那 67 行。这是流式的地基，别自己发明。</p></div>
+    <div class="card"><div class="t"><span class="i">3</span>一个 provider</div><p>选 Anthropic 或 OpenAI，用官方 SDK 拿 SSE，<strong>翻译成你自己的统一事件</strong>。先只支持 text + toolCall。</p></div>
+    <div class="card"><div class="t"><span class="i">4</span>单层 agent 循环</div><p>把 §5 双层循环砍成单层（见下方伪代码）。这是核心，一行不能少。</p></div>
+    <div class="card"><div class="t"><span class="i">5</span>2–3 个工具</div><p>bash / read / write。工具 = {name, description, parameters(Zod/TypeBox), execute(args)=>{content, details}}。</p></div>
+    <div class="card"><div class="t"><span class="i">+</span>一段系统提示</div><p>抄 §10 模板，写死即可。</p></div>
+  </div>
+
+  <div class="codewrap">
+    <div class="cap"><span class="file">你的 MVP · 单层循环伪代码</span><span class="loc">≈ 30 行</span></div>
+<pre><code class="language-typescript">async function runAgent(userInput: string) {
+  const context = {
+    systemPrompt: SYSTEM_PROMPT,
+    messages: [{ role:"user", content:[{type:"text", text:userInput}], timestamp:Date.now() }],
+    tools: [bashTool, readTool, writeTool],
+  };
+
+  while (true) {
+    // ① 调 LLM，消费事件流，拿到完整 assistant 消息
+    const assistant = await streamAssistant(context);   // 内部 for await + emit 进度
+    context.messages.push(assistant);
+
+    // ② 模型不再要工具 → 结束
+    const toolCalls = assistant.content.filter(c =&gt; c.type === "toolCall");
+    if (toolCalls.length === 0) break;
+
+    // ③ 执行每个工具，结果塞回 context
+    for (const tc of toolCalls) {
+      const tool = context.tools.find(t =&gt; t.name === tc.name);
+      let result;
+      try {
+        const args = validate(tool.parameters, tc.arguments);   // schema 校验
+        // await confirm(tc)   // ← 危险操作在这里加确认（beforeToolCall 的雏形）
+        result = await tool.execute(args);                       // {content, details}
+      } catch (e) {
+        result = { content:[{type:"text", text:String(e)}], isError:true };  // 异常转 error，不崩循环
+      }
+      context.messages.push({
+        role:"toolResult", toolCallId:tc.id, toolName:tc.name,
+        content: result.content, isError: result.isError ?? false, timestamp:Date.now(),
+      });
+    }
+    // ④ 回到循环顶部，带着工具结果再问一轮
+  }
+}</code></pre>
+  </div>
+
+  <h3>阶段二 · 让它好用</h3>
+  <ul>
+    <li><strong>事件系统</strong>：循环关键点 <code>emit</code>，UI 只订阅 → 逻辑与渲染分离。</li>
+    <li><strong>AbortSignal</strong>：贯穿 stream 和 tool.execute，支持 Ctrl-C 中断。</li>
+    <li><strong>beforeToolCall 审批钩子</strong>：危险操作执行前让用户确认。</li>
+    <li><strong>会话持久化</strong>：append-only JSONL，每行一条消息，重启能 resume（先做线性，不做树）。</li>
+    <li><strong>错误编码进流</strong>：工具异常转 error toolResult；LLM 错误转 error 事件。</li>
+  </ul>
+
+  <h3>阶段三 · 进阶（可选）</h3>
+  <ul>
+    <li>上下文压缩（compaction）· steering/followUp 队列 · 会话树/分支/fork · skills/extensions · 多 provider · parallel 工具执行 · reasoning level。</li>
+  </ul>
+
+  <h3>关键取舍清单</h3>
+  <table>
+    <tr><th>一定要抄</th><th>可以简化</th><th>可以先砍</th></tr>
+    <tr><td>统一消息格式（调用/结果分两条消息）</td><td>provider 只做 1 个</td><td>会话树（先线性）</td></tr>
+    <tr><td>EventStream + 流式事件协议</td><td>校验用 Zod 代替 TypeBox</td><td>compaction</td></tr>
+    <tr><td>「有工具→执行→再问」核心循环</td><td>单层循环代替双层</td><td>steering/followUp 队列</td></tr>
+    <tr><td>content / details 分离</td><td>系统提示写死模板</td><td>skills / extensions</td></tr>
+    <tr><td>错误编码进流、不抛异常</td><td>渲染先用 console.log</td><td>parallel 工具执行</td></tr>
+    <tr><td>beforeToolCall 审批钩子</td><td>持久化先用内存</td><td>reasoning / thinking</td></tr>
+  </table>
+
+  <h3>推荐阅读原码顺序</h3>
+  <ol>
+    <li><code>ai/types.ts</code>（消息/事件类型）→ <code>ai/utils/event-stream.ts</code>（流）→ <code>ai/stream.ts</code>（入口）</li>
+    <li><code>agent/types.ts</code> → <strong><code>agent/agent-loop.ts</code>（精读，主链路）</strong> → <code>agent/agent.ts</code>（状态封装）</li>
+    <li><code>ai/providers/faux.ts</code>（最简 provider 看契约）→ <code>providers/anthropic.ts</code>（真实 provider）</li>
+    <li><code>coding-agent/core/tools/{read,bash,edit}.ts</code> → <code>core/system-prompt.ts</code></li>
+    <li>进阶：<code>harness/agent-harness.ts</code> → <code>harness/compaction/compaction.ts</code> → <code>harness/session/jsonl-storage.ts</code></li>
+  </ol>
+
+  <div class="end">
+    <p class="big">到这里，你已经走完了 Pi 的主链路。</p>
+    <p>下一步：在 <code>pi-simple/</code> 下用上面的伪代码起一个 TypeScript 骨架，跑通「让模型读文件 / 跑命令 / 改代码」，再逐站加功能。</p>
+  </div>
+</section>
+
+</main>
+</div>
+
+<script>
+  // 代码高亮
+  hljs.highlightAll();
+  // 顶部进度条
+  const prog = document.getElementById('progress');
+  // 滚动联动目录
+  const links = [...document.querySelectorAll('nav.toc a')];
+  const sections = links.map(a => document.querySelector(a.getAttribute('href')));
+  function onScroll(){
+    const st = window.scrollY, h = document.body.scrollHeight - window.innerHeight;
+    prog.style.width = (h>0 ? (st/h*100) : 0) + '%';
+    let idx = 0;
+    for (let i=0;i<sections.length;i++){
+      if (sections[i] && sections[i].getBoundingClientRect().top <= 120) idx = i;
+    }
+    links.forEach((a,i)=>a.classList.toggle('active', i===idx));
+  }
+  document.addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+</script>
+</body>
+</html>

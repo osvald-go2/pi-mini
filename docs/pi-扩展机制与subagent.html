@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>pi 扩展机制与 subagent · 从头到尾学习指南</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<style>
+  :root{
+    --bg:#fbfbfd; --panel:#ffffff; --ink:#1d1d24; --muted:#6b6b7b;
+    --line:#e7e7ee; --accent:#6366f1; --accent-soft:#eef0ff; --accent2:#0ea5a4;
+    --code-bg:#0d1117; --warn:#b45309; --warn-bg:#fff7ed; --ok:#047857; --ok-bg:#ecfdf5;
+    --life:#b45a1f; --life-bg:#fff6ec; --life-line:#f3d4b0;
+    --tag:#7c3aed;
+    --maxw:880px;
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.75;
+       -webkit-font-smoothing:antialiased;font-size:16px}
+  #progress{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));z-index:100;transition:width .1s}
+  .wrap{display:flex;max-width:1280px;margin:0 auto;gap:36px;padding:0 24px}
+  nav.toc{position:sticky;top:0;align-self:flex-start;height:100vh;overflow-y:auto;width:268px;flex:none;
+          padding:30px 8px 60px 0;border-right:1px solid var(--line)}
+  nav.toc .brand{font-weight:800;font-size:16px;letter-spacing:.3px;margin:0 0 4px 10px}
+  nav.toc .brand span{color:var(--accent)}
+  nav.toc .sub{font-size:12px;color:var(--muted);margin:0 0 18px 10px}
+  nav.toc a{display:block;text-decoration:none;color:var(--muted);font-size:13.5px;padding:6px 10px;border-radius:8px;
+            border-left:2px solid transparent;transition:.15s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  nav.toc a:hover{background:var(--accent-soft);color:var(--ink)}
+  nav.toc a.active{color:var(--accent);background:var(--accent-soft);border-left-color:var(--accent);font-weight:600}
+  nav.toc a .n{display:inline-block;width:22px;color:#b9b9c6;font-variant-numeric:tabular-nums;font-weight:600}
+  nav.toc a.active .n{color:var(--accent)}
+  main{flex:1;min-width:0;max-width:var(--maxw);padding:30px 0 120px}
+  .hero{padding:30px 0 14px;border-bottom:1px solid var(--line);margin-bottom:14px}
+  .hero .kicker{display:inline-block;font-size:12px;font-weight:700;letter-spacing:1.5px;color:var(--accent);
+                background:var(--accent-soft);padding:4px 12px;border-radius:999px;text-transform:uppercase}
+  .hero h1{font-size:34px;line-height:1.25;margin:16px 0 8px;letter-spacing:-.5px}
+  .hero p.lead{font-size:17px;color:var(--muted);margin:6px 0}
+  .hero .meta{font-size:13px;color:#a0a0ad;margin-top:14px}
+  section{padding:30px 0;border-bottom:1px solid var(--line);scroll-margin-top:14px}
+  section>h2{font-size:24px;margin:0 0 4px;letter-spacing:-.3px;display:flex;align-items:baseline;gap:12px}
+  section>h2 .num{font-size:14px;font-weight:800;color:#fff;background:var(--accent);min-width:30px;height:30px;
+                  border-radius:9px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+  section.star>h2 .num{background:linear-gradient(135deg,var(--accent),var(--accent2))}
+  section>.tag{font-size:12.5px;color:var(--muted);margin:2px 0 16px 42px}
+  h3{font-size:18px;margin:26px 0 8px}
+  h4{font-size:15px;margin:18px 0 6px;color:var(--ink)}
+  p{margin:10px 0}
+  code:not(pre code){background:#f1f1f6;color:#c026a3;padding:2px 6px;border-radius:5px;font-family:var(--mono);font-size:13.5px}
+  a.ref{color:var(--accent);text-decoration:none;border-bottom:1px dashed #c7c8f0;font-family:var(--mono);font-size:13px}
+  a{color:var(--accent)}
+  strong{font-weight:700}
+  ul,ol{padding-left:22px;margin:10px 0}
+  li{margin:5px 0}
+  .codewrap{margin:16px 0;border-radius:12px;overflow:hidden;border:1px solid #20242c;box-shadow:0 4px 18px rgba(13,17,23,.18)}
+  .codewrap .cap{background:#161b22;color:#8b949e;font-family:var(--mono);font-size:12px;padding:8px 14px;
+                 display:flex;justify-content:space-between;border-bottom:1px solid #20242c}
+  .codewrap .cap .file{color:#c9d1d9}
+  .codewrap .cap .loc{color:#6e7681}
+  pre{margin:0}
+  pre code.hljs{padding:16px 18px;font-family:var(--mono);font-size:13px;line-height:1.65;background:var(--code-bg)!important}
+  .box{border-radius:12px;padding:14px 18px;margin:18px 0;border:1px solid var(--line);background:var(--panel)}
+  .box .h{font-weight:700;font-size:14px;margin-bottom:4px;display:flex;align-items:center;gap:8px}
+  .box.key{background:var(--accent-soft);border-color:#d6d9ff}
+  .box.key .h{color:var(--accent)}
+  .box.warn{background:var(--warn-bg);border-color:#fcd9a8}
+  .box.warn .h{color:var(--warn)}
+  .box.do{background:var(--ok-bg);border-color:#a7f3d0}
+  .box.do .h{color:var(--ok)}
+  .box.life{background:var(--life-bg);border-color:var(--life-line)}
+  .box.life .h{color:var(--life)}
+  .box p{margin:6px 0}
+  .stack{margin:22px 0;display:flex;flex-direction:column;gap:10px}
+  .layer{border-radius:12px;padding:14px 16px;border:1px solid var(--line);position:relative;background:var(--panel)}
+  .layer .lh{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}
+  .layer .badge{font-size:11px;font-weight:700;color:#fff;padding:2px 9px;border-radius:6px}
+  .layer .desc{font-size:13px;color:var(--muted);margin:6px 0 8px}
+  .layer .files{display:flex;flex-wrap:wrap;gap:6px}
+  .layer .files span{font-family:var(--mono);font-size:11.5px;background:#f3f4fb;color:#4b4d66;padding:3px 8px;border-radius:6px;border:1px solid #e6e7f2}
+  .L-app{border-left:4px solid #f59e0b} .L-app .badge{background:#f59e0b}
+  .L-rt{border-left:4px solid var(--accent)} .L-rt .badge{background:var(--accent)}
+  .L-ai{border-left:4px solid var(--accent2)} .L-ai .badge{background:var(--accent2)}
+  .L-tui{border-left:4px solid #94a3b8} .L-tui .badge{background:#94a3b8}
+  .arrowdown{text-align:center;color:#c0c2d6;font-size:18px;line-height:1;margin:-4px 0}
+  .flow{margin:22px 0;border:1px solid var(--line);border-radius:14px;padding:18px;background:#fcfcff}
+  .flow .step{display:flex;gap:14px;align-items:flex-start;padding:8px 0}
+  .flow .step .dot{width:30px;height:30px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;
+                   font-weight:700;font-size:13px;color:#fff;background:var(--accent)}
+  .flow .step .dot.alt{background:var(--accent2)}
+  .flow .step .dot.stop{background:#ef4444}
+  .flow .step .dot.hook{background:var(--life)}
+  .flow .step .bd{flex:1}
+  .flow .step .bd b{font-size:14.5px}
+  .flow .step .bd .d{font-size:13px;color:var(--muted)}
+  .flow .connector{width:30px;display:flex;justify-content:center}
+  .flow .connector .ln{width:2px;height:14px;background:#dcdcec}
+  .loopnote{margin:10px 0 4px;padding:8px 12px;border-radius:8px;background:var(--accent-soft);font-size:13px;color:var(--accent);font-weight:600}
+  .seq{font-family:var(--mono);font-size:12.5px;background:var(--code-bg);color:#c9d1d9;border-radius:12px;padding:18px 20px;
+       overflow-x:auto;line-height:1.7;margin:18px 0;white-space:pre}
+  .seq .c{color:#7ee787} .seq .k{color:#79c0ff} .seq .m{color:#d2a8ff} .seq .e{color:#ffa657}
+  table{width:100%;border-collapse:collapse;margin:18px 0;font-size:13.5px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:#f6f6fb;font-weight:700;font-size:13px}
+  td code{font-size:12.5px}
+  tr:nth-child(even) td{background:#fcfcfe}
+  .pill{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px;margin-right:0}
+  .p-block{background:#fde8e8;color:#c0392b}
+  .p-mut{background:#e7ecff;color:#3b4ea8}
+  .p-rep{background:#fff1d6;color:#9a6a14}
+  .p-obs{background:#eef0f3;color:#5b6270}
+  .cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--panel)}
+  .card .t{font-weight:700;font-size:14px;color:var(--accent);display:flex;align-items:center;gap:8px}
+  .card p{font-size:13px;color:var(--muted);margin:8px 0 0}
+  .ok{color:var(--ok);font-weight:700} .no{color:#c0392b;font-weight:700}
+  .end{text-align:center;padding:40px 0 0;color:var(--muted)}
+  .end .big{font-size:20px;color:var(--ink);font-weight:700}
+  @media(max-width:980px){
+    nav.toc{display:none}
+    .wrap{padding:0 18px}
+    .cards{grid-template-columns:1fr}
+    .hero h1{font-size:27px}
+  }
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div class="wrap">
+
+<!-- ============ 侧边导航 ============ -->
+<nav class="toc" id="toc">
+  <p class="brand"><span>π</span> 扩展机制与 subagent</p>
+  <p class="sub">从头到尾 · 顺序推进 · 生活化类比</p>
+  <a href="#s0"><span class="n">0</span>导读 · 心智模型</a>
+  <a href="#s1"><span class="n">1</span>补课：agent 主链路是什么</a>
+  <a href="#s2"><span class="n">2</span>扩展是什么 · 为什么核心要薄</a>
+  <a href="#s3"><span class="n">3</span>写一个扩展：最小骨架</a>
+  <a href="#s4"><span class="n">4</span>在什么环节接入 · 钩子全表</a>
+  <a href="#s5"><span class="n">5</span>★ 钩子为什么真能拦截</a>
+  <a href="#s6"><span class="n">6</span>★ subagent：把活外包出去</a>
+  <a href="#s7"><span class="n">7</span>巧妙设计 · 工程智慧</a>
+  <a href="#s8"><span class="n">8</span>pi-mini 最小实现全景</a>
+  <a href="#s9"><span class="n">9</span>动手 · 演进路线</a>
+</nav>
+
+<!-- ============ 正文 ============ -->
+<main>
+
+<!-- HERO -->
+<div class="hero" id="s0">
+  <span class="kicker">Agent 工程精进 · 扩展与委派</span>
+  <h1>pi 扩展机制与 subagent<br>从头到尾学习指南</h1>
+  <p class="lead">面向「会后端、但刚接触 agent」的你：先用生活里的例子讲清概念，再看真实代码。</p>
+  <p class="lead">读完你能讲清：扩展怎么做 · 在哪些环节无缝接入 · subagent 怎么实现 · 有哪些巧妙设计。</p>
+  <p class="meta">对照 earendil-works/pi（v0.0.3）+ nicobailon/pi-subagents + 你自己的 pi-mini · 全文「文件:行号」可对照源码</p>
+</div>
+
+<div class="box key">
+  <div class="h">⌖ 一句话心智模型（先记住它）</div>
+  <p>一个 agent 的核心就是一句循环：<strong>把任务交给大模型 → 它说"我要做件事"（调工具）→ 你帮它做、把结果递回去 → 它接着想 → 直到它说"不用做事了，这是答案"。</strong></p>
+  <p style="margin-top:8px"><strong>扩展机制</strong>，就是在这条循环的关键环节上「<strong>留好可以站人的位置</strong>」，让外人能往里插一脚——拦一下、改一下、或加个新本事；而不用去改循环本身。<strong>subagent</strong> 则是这条循环长出的一个本事：<strong>把一个独立的活外包给一个全新的助理去干</strong>。</p>
+</div>
+
+<p style="color:var(--muted);font-size:14px">本指南按「<strong>先补课 → 扩展是什么 → 怎么写 → 接在哪 → 为什么能拦 → subagent → 巧妙设计 → 你的实现 → 动手</strong>」推进。每一站都建立在上一站之上，建议顺序读。带 <strong>🌰 的橙色框</strong>是生活类比，带 <strong>⌖ 的紫色框</strong>是必须吃透的要点。</p>
+
+<!-- ============ 1 ============ -->
+<section id="s1">
+  <h2><span class="num">1</span>补课：agent 主链路是什么</h2>
+  <p class="tag">先把"循环"这件事弄明白，后面全是在它上面动手脚</p>
+
+  <p>很多人以为 agent 很神秘。其实剥开看，它就是一个 <strong>while 循环</strong>，不停地和大模型对话。</p>
+
+  <div class="box life">
+    <div class="h">🌰 生活类比：一个会用工具的助理</div>
+    <p>你对助理说：「帮我看看 workspace 里有几个文件」。助理不是凭空知道答案，它会：①想一下 →②说"我需要执行 <code>ls</code> 这个命令"→③你（系统）帮它执行、把输出递回去 →④它看到输出，说"一共 3 个文件"——结束。</p>
+    <p style="margin-top:8px">如果一次没办完，它会接着提下一个要做的事，你接着帮它做、把结果递回去……<strong>"提一件要做的事 → 帮它做 → 把结果递回去 → 它接着想"，这个来回不停转，直到它不再要求做事</strong>——这就是 agent「自己会办事」的全部秘密。没有魔法。</p>
+  </div>
+
+  <p>翻成代码，就是这么一段循环（这是你的 pi-mini 主链路的精简版）：</p>
+  <div class="codewrap">
+    <div class="cap"><span class="file">pi-mini/src/agent-loop.ts</span><span class="loc">主循环（精简）</span></div>
+<pre><code class="language-typescript">while (true) {
+  const message = await callLLM(context);        // ① 把对话发给大模型，拿回它的回复
+  context.messages.push(message);
+
+  const toolCalls = message.content
+    .filter(c =&gt; c.type === "toolCall");          // ② 它有没有"要做的事"？
+
+  if (toolCalls.length === 0) break;              // ③ 没有 → 这就是最终答案，结束
+
+  for (const tc of toolCalls) {                   // ④ 有 → 一件件去做
+    const result = await runTool(tc.name, tc.arguments);
+    context.messages.push({ role: "toolResult", content: result, ... }); // 结果递回去
+  }
+  // ⑤ 回到 while 顶部，带着工具结果再问一轮
+}</code></pre>
+  </div>
+
+  <div class="box key">
+    <div class="h">⌖ 只记这一条也够本</div>
+    <p>大模型回复里带着「<strong>工具调用</strong>」（<code>toolCall</code>，就是"我要做某件事"的请求），你执行完把结果塞回去再问一轮——<strong>这条自循环就是 agent 自主性的全部来源</strong>。下面要讲的扩展，全都是在这个循环的不同环节"插一脚"。</p>
+  </div>
+</section>
+
+<!-- ============ 2 ============ -->
+<section id="s2">
+  <h2><span class="num">2</span>扩展是什么 · 为什么核心要薄</h2>
+  <p class="tag">pi 的设计哲学：核心做得极小，能力靠"装外挂"长出来</p>
+
+  <p>pi 官方说自己是「a minimal terminal coding harness... extended through TypeScript extensions, skills, prompt templates」。翻译过来就是：<strong>内核故意做得很薄，真正的能力靠扩展长出来。</strong></p>
+
+  <div class="box life">
+    <div class="h">🌰 生活类比：手机系统 + App 商店</div>
+    <p>手机厂商不可能把所有功能都预装进系统——那样系统会臃肿、还众口难调。它的做法是：<strong>系统只保留最核心的能力</strong>（打电话、装应用），然后留好一个「应用商店 + 安装接口」。你想要点外卖就装个外卖 App，想打车就装个打车 App。</p>
+    <p style="margin-top:8px">pi 就是这个"很薄的手机系统"。它内核只有主链路那条循环 + 几个基础工具（bash/read/write）。<strong>子 agent、上下文压缩、权限审批、换模型……这些在 pi 里全都是一个个"App"（扩展）</strong>，谁需要谁装。<a href="https://github.com/nicobailon">nicobailon</a> 这个人就写了 ~28 个这样的"App"。</p>
+  </div>
+
+  <p>那「安装接口」长什么样？在 pi 里，一个扩展就是一个 npm 包，靠 <code>package.json</code> 里的一个字段声明入口——相当于 App 在应用商店里登记自己的"启动页"：</p>
+  <div class="codewrap">
+    <div class="cap"><span class="file">任意扩展的 package.json</span><span class="loc">pi 的发现机制</span></div>
+<pre><code class="language-json">{
+  "name": "pi-subagents",
+  "pi": { "extensions": ["./src/extension/index.ts"] }   // ← 声明入口在哪
+}</code></pre>
+  </div>
+  <p>pi 启动时扫描扩展目录，读到这个字段，就去加载那个入口文件。你的 pi-mini 做了最小化简化：<strong>不用 package.json，直接把 <code>extensions/</code> 目录下每个 <code>.ts</code> 文件当成一个扩展</strong>——更适合教学。</p>
+</section>
+
+<!-- ============ 3 ============ -->
+<section id="s3">
+  <h2><span class="num">3</span>写一个扩展：最小骨架</h2>
+  <p class="tag">一个扩展 = 一个"安装函数"，它只做两件事：登记本事、安排插一脚</p>
+
+  <p>扩展的入口必须<strong>导出一个函数</strong>，pi 在加载时会调用它一次，并递给它一个 <code>pi</code> 对象。你拿这个 <code>pi</code> 对象去"登记"——这就是全部。</p>
+
+  <div class="box life">
+    <div class="h">🌰 生活类比：新员工入职登记</div>
+    <p>这个入口函数就像新员工第一天的<strong>入职登记表</strong>。HR（pi）把一张表（<code>pi</code> 对象）递给你，你在上面填两类东西：<strong>「我能干的活」</strong>（注册工具 <code>registerTool</code>）和<strong>「我想在哪些环节帮忙把关」</strong>（挂钩子 <code>pi.on</code>）。填完表，入职完成。注意——登记时你只是"填表声明"，<strong>还不能真的开始干活</strong>（这点第 7 站会细讲，是个很妙的设计）。</p>
+  </div>
+
+  <p>看你的 pi-mini 里一个真实的最小扩展 <code>safe-guard</code>。它一个工具都不注册，只挂了两个钩子——一个在工具执行<strong>前</strong>把关，一个在工具执行<strong>后</strong>把关：</p>
+  <div class="codewrap">
+    <div class="cap"><span class="file">pi-mini/extensions/safe-guard.ts</span><span class="loc">完整文件（演示钩子）</span></div>
+<pre><code class="language-typescript">const DANGER = /\brm\s+-rf\b|\bsudo\b/;   // 一眼可见会闯祸的命令
+
+export default function registerGuard(pi) {        // ← 入职登记函数
+  // 钩子①：工具"执行前"——危险命令直接拦下
+  pi.on("tool_call", (e) =&gt; {
+    if (e.name === "bash" && DANGER.test(String(e.args.command ?? "")))
+      return { block: true, reason: `拦截了危险命令：${e.args.command}` };
+  });
+
+  // 钩子②：工具"执行后"——把结果里形似密钥的串打码再放行
+  pi.on("tool_result", (e) =&gt; {
+    const masked = e.content.replace(/sk-[A-Za-z0-9]{8,}/g, "sk-***");
+    if (masked !== e.content) return { content: masked };
+  });
+}</code></pre>
+  </div>
+
+  <p>那个 <code>pi</code> 对象（pi 里叫 <code>ExtensionAPI</code>）能登记的东西分三类。你的 pi-mini 只取了最核心的前两行：</p>
+  <table>
+    <tr><th>类别</th><th>方法</th><th>用生活话讲</th></tr>
+    <tr><td>挂钩子</td><td><code>pi.on(事件, 处理函数)</code></td><td>「在某个环节我要插一脚」（拦/改/观察）</td></tr>
+    <tr><td>登记本事</td><td><code>pi.registerTool(工具)</code></td><td>「我多带了一样工具给大模型用」</td></tr>
+    <tr><td>反向指挥</td><td><code>pi.sendMessage / setModel ...</code></td><td>「我能反过来给 agent 下指令」（pi-mini 没做，保持最小）</td></tr>
+  </table>
+</section>
+
+<!-- ============ 4 ============ -->
+<section id="s4">
+  <h2><span class="num">4</span>在什么环节接入 · 钩子全表</h2>
+  <p class="tag">这是"无缝接入"的答案：循环的每个环节，都预留了"插一脚"的位置</p>
+
+  <div class="box life">
+    <div class="h">🌰 生活类比：流水线上的工位质检员</div>
+    <p>把 agent 那条循环想象成一条<strong>流水线</strong>，产品（消息、工具调用）在上面一站站往前走。pi 在每两个工位之间，都<strong>预留了"可以站一个质检员"的位置</strong>。质检员（你的钩子）可以做两种事：<strong>「拦下来」</strong>（这件不合格，不准过）或<strong>「打磨一下再放行」</strong>（改改内容再让它继续走）。流水线本身一行代码都不用改——这就是"无缝"。</p>
+  </div>
+
+  <p>下面是 pi 在循环里预留的全部"质检位"（钩子），按产品流动的<strong>先后顺序</strong>排。你只要先认住加粗的几个最常用的：</p>
+
+  <table>
+    <tr><th>环节（流水线上的位置）</th><th>钩子名</th><th>能干什么</th><th>能力</th></tr>
+    <tr><td>启动·判断这个目录可不可信</td><td><code>project_trust</code></td><td>决定要不要信任、加载本地扩展</td><td><span class="pill p-rep">可替换</span></td></tr>
+    <tr><td>会话·开始/恢复后</td><td><code>session_start</code></td><td>初始化、读历史</td><td><span class="pill p-obs">只观察</span></td></tr>
+    <tr><td><strong>会话·要压缩上下文之前</strong></td><td><code>session_before_compact</code></td><td>阻止压缩，或<strong>直接换上你自己的压缩算法</strong></td><td><span class="pill p-block">拦+改</span></td></tr>
+    <tr><td><strong>用户刚输入、agent 还没处理</strong></td><td><code>input</code></td><td>放行 / 改写用户输入 / 自己接管处理掉</td><td><span class="pill p-block">拦+改</span></td></tr>
+    <tr><td><strong>每一轮开始、调模型之前</strong></td><td><code>before_agent_start</code></td><td><strong>替换这一轮的系统提示</strong>、插入消息（换人设/模式）</td><td><span class="pill p-block">拦+改</span></td></tr>
+    <tr><td><strong>调大模型之前·改对话</strong></td><td><code>context</code></td><td><strong>拿到整个对话历史去改</strong>（塞记忆、脱敏、删历史）</td><td><span class="pill p-mut">可改写</span></td></tr>
+    <tr><td>调大模型之前·改请求体</td><td><code>before_provider_request</code></td><td>改温度、改 header 等底层参数</td><td><span class="pill p-rep">可替换</span></td></tr>
+    <tr><td>模型流式吐字时</td><td><code>message_update</code></td><td>做打字机效果等</td><td><span class="pill p-obs">只观察</span></td></tr>
+    <tr><td><strong>模型回复要存档之前</strong></td><td><code>message_end</code></td><td>整条替换、脱敏、补元数据</td><td><span class="pill p-rep">可替换</span></td></tr>
+    <tr><td><strong>工具·执行之前</strong> ★</td><td><code>tool_call</code></td><td><strong>改参数，或直接拦下不让执行</strong>（白名单/审批）</td><td><span class="pill p-block">拦+改</span></td></tr>
+    <tr><td>工具·执行过程中</td><td><code>tool_execution_*</code></td><td>看进度、记日志</td><td><span class="pill p-obs">只观察</span></td></tr>
+    <tr><td><strong>工具·执行之后</strong> ★</td><td><code>tool_result</code></td><td><strong>改写结果</strong>（截断/脱敏/把成功标记为失败触发重试）</td><td><span class="pill p-mut">可改写</span></td></tr>
+    <tr><td>一轮结束 / 整个回合结束</td><td><code>turn_end</code> / <code>agent_end</code></td><td>算成本、触发追问</td><td><span class="pill p-obs">只观察</span></td></tr>
+    <tr><td>换了模型 / 改了思考档位</td><td><code>model_select</code> 等</td><td>响应变化、换策略</td><td><span class="pill p-obs">只观察</span></td></tr>
+  </table>
+
+  <div class="box key">
+    <div class="h">⌖ 怎么记这张表</div>
+    <p>不用背。记住三组就行：<strong>① 工具的前后两关</strong>（<code>tool_call</code> + <code>tool_result</code>）——做权限、脱敏全靠它；<strong>② 调模型前的两道关</strong>（<code>context</code> 改对话 + <code>before_provider_request</code> 改请求）；<strong>③ 会话级的大开关</strong>（<code>session_before_compact</code> 换压缩算法、<code>before_agent_start</code> 换系统提示）。你的 pi-mini 只实现了第①组的两个——因为它们最能讲清"无缝接入"。</p>
+  </div>
+</section>
+
+<!-- ============ 5 ============ -->
+<section id="s5" class="star">
+  <h2><span class="num">5</span>★ 钩子为什么"真的能拦截"</h2>
+  <p class="tag">关键在一个字：等（await）。还有：两类钩子要用两种合并方式</p>
+
+  <p>很多插件系统的"钩子"只能<strong>旁观</strong>（发个通知给你，但拦不住主流程）。pi 的钩子能<strong>真的拦下来</strong>，秘密只有一个：分发钩子时，主循环<strong>停下来"等"每个钩子返回</strong>（<code>await</code>），再根据返回值决定要不要继续。</p>
+
+  <div class="box life">
+    <div class="h">🌰 生活类比：安检 vs 监控摄像头</div>
+    <p><strong>监控摄像头</strong>只是录下来（只观察），拦不住人。<strong>安检口</strong>不一样：你<strong>必须停下来</strong>等安检员检查完、给个结论，他说"不行"你就过不去。pi 的钩子是"安检口"不是"摄像头"——因为主循环会<strong>停下来等钩子返回结果</strong>，所以钩子说 <code>block</code> 就真能拦下。这一个 <code>await</code>，就是"无缝接入"能成立的物理基础。</p>
+  </div>
+
+  <p>但有个讲究：<strong>不同环节的钩子，"多人插队"时的合并方式不一样</strong>，不能一刀切。pi 分成两类，你的 pi-mini 也照做了：</p>
+
+  <div class="cards">
+    <div class="card">
+      <div class="t">🚪 决策型 · 谁先拦下谁说了算</div>
+      <p>像<strong>好几个门卫排队站岗</strong>：只要有一个说"不准进"，就<strong>立刻拦下，后面的门卫不用再问</strong>（短路）。用于 <code>tool_call</code> 拦截、用户输入接管等。</p>
+    </div>
+    <div class="card">
+      <div class="t">🏭 管线型 · 每人都在上一个的基础上加工</div>
+      <p>像<strong>流水线的多道工序</strong>：产品依次经过每个工位，<strong>每个工位都在前一道的半成品上继续加工</strong>，全部走完。用于 <code>tool_result</code> 改写、改对话等。</p>
+    </div>
+  </div>
+
+  <p>看你 pi-mini 里这两类的真实实现，一看就懂：</p>
+  <div class="codewrap">
+    <div class="cap"><span class="file">pi-mini/src/extensions.ts</span><span class="loc">钩子分发器 Hooks</span></div>
+<pre><code class="language-typescript">class Hooks {
+  // 决策型：挨个等，谁先返回 block 就立刻停（门卫）
+  async emitToolCall(e) {
+    for (const h of this.toolCallHandlers) {
+      const r = await h(e);                         // ← 停下来等这个钩子
+      if (r && r.block) return { block: true, reason: r.reason };  // 短路
+    }
+    return { block: false };
+  }
+
+  // 管线型：挨个等，每个都在上一个改过的结果上接着改（流水线）
+  async emitToolResult(e) {
+    let cur = e;
+    for (const h of this.toolResultHandlers) {
+      const r = await h(cur);                        // 看到的是上一道的半成品
+      if (r && typeof r.content === "string") cur = { ...cur, content: r.content };
+    }
+    return cur;
+  }
+}</code></pre>
+  </div>
+
+  <p>主循环就在工具执行的前后，各"停下来问一次"——这就是钩子接进主链路的全部：</p>
+  <div class="codewrap">
+    <div class="cap"><span class="file">pi-mini/src/agent-loop.ts</span><span class="loc">工具执行前后的两道钩子</span></div>
+<pre><code class="language-typescript">// 钩子①·执行前：问"能放行吗？"——能拦下、能改参数
+const decision = await hooks.emitToolCall({ name: tc.name, args: tc.arguments });
+if (decision.block) {
+  content = decision.reason; isError = true;        // 被拦 → 当作错误结果递回模型
+} else {
+  content = await tool.execute(tc.arguments, ctx);  // 放行 → 真正执行
+}
+
+// 钩子②·执行后：让扩展加工一下结果
+const after = await hooks.emitToolResult({ name: tc.name, content, isError });
+content = after.content;                            // 用加工后的结果递回模型</code></pre>
+  </div>
+
+  <div class="box do">
+    <div class="h">✅ 把这条记牢，自己也能造一套</div>
+    <p>想让一个写死的循环"可被外人插一脚"，标准做法就两步：<strong>① 在关键环节 <code>await</code> 一个"钩子分发"；② 给每类钩子定清楚合并方式（拦截型→短路，加工型→链式）。</strong>因为是 <code>await</code>，拦截才能真生效——这是整个扩展机制的支点。</p>
+  </div>
+</section>
+
+<!-- ============ 6 ============ -->
+<section id="s6" class="star">
+  <h2><span class="num">6</span>★ subagent：把活外包出去</h2>
+  <p class="tag">子 agent 不是新魔法，就是"主链路的递归"——再起一个 agent 干一件独立的活</p>
+
+  <div class="box life">
+    <div class="h">🌰 生活类比：项目经理外包一个独立子任务</div>
+    <p>你是项目经理，手头一个大活。其中"调研一下竞品"这种<strong>能独立完成</strong>的子任务，你不必自己做——你<strong>外包给一个专门的人</strong>。你给他一份<strong>完整、自包含的任务说明</strong>（他看不到你这边的全部上下文），他自己闷头干，干完把<strong>一份结论</strong>交给你。你拿到结论，继续你的主线。</p>
+    <p style="margin-top:8px">几个关键决定，都能用这个类比想通：</p>
+    <ul style="margin:6px 0 0">
+      <li><strong>为什么"外包给一个全新的人"而不是"自己脑子里同时想两件事"？</strong>——独立、干净、互不干扰，他搞砸了也不连累你的主线。（技术上＝起一个独立子进程，而不是在同一个进程里并发。）</li>
+      <li><strong>他怎么向你汇报？</strong>——通过对讲机，每做完一步报一句"第一轮搞定"。（技术上＝子进程把进度按行打到 stdout，你逐行读。）</li>
+      <li><strong>你怎么让他"不能再往下转包"？</strong>——发活时给他贴个牌子"你是被外包的，不许再外包"，他一看到牌子就关掉自己的外包能力。（技术上＝传一个环境变量，子进程加载到 subagent 扩展时一看到就直接 return、不注册。）</li>
+    </ul>
+  </div>
+
+  <h3>整个委派流程</h3>
+  <div class="flow">
+    <div class="step"><div class="dot">1</div><div class="bd"><b>大模型决定调 <code>subagent</code> 工具</b><div class="d">参数里带着要外包的任务，比如 <code>{ task: "用一句话解释尾递归" }</code></div></div></div>
+    <div class="connector"><div class="ln"></div></div>
+    <div class="step"><div class="dot alt">2</div><div class="bd"><b>起一个全新的子进程（外包给新人）</b><div class="d">跑你自己的 <code>cli.ts</code>，并贴上"你是子进程"的环境变量牌子</div></div></div>
+    <div class="connector"><div class="ln"></div></div>
+    <div class="step"><div class="dot hook">3</div><div class="bd"><b>子进程读到牌子 → 关掉自己的 subagent 能力</b><div class="d">于是它没有外包工具，<strong>最多只外包一层，不会无限转包</strong></div></div></div>
+    <div class="connector"><div class="ln"></div></div>
+    <div class="step"><div class="dot">4</div><div class="bd"><b>子进程自己跑一遍完整主链路</b><div class="d">每完成一轮，就把进度按行打到 stdout（对讲机汇报）</div></div></div>
+    <div class="connector"><div class="ln"></div></div>
+    <div class="step"><div class="dot alt">5</div><div class="bd"><b>父进程逐行读进度 → <code>onUpdate</code> 刷新同一块面板</b><div class="d">把"第 1 轮…"实时贴在父对话里的<strong>同一张便利贴</strong>上（不污染对话历史）</div></div></div>
+    <div class="connector"><div class="ln"></div></div>
+    <div class="step"><div class="dot stop">6</div><div class="bd"><b>子进程结束 → 把最终结论作为工具结果递回大模型</b><div class="d">大模型拿到"【子 agent 结论】…"，继续主线、转述给你</div></div></div>
+  </div>
+
+  <div class="box key">
+    <div class="h">⌖ "无缝回灌"是怎么做到的（第 5 步最妙）</div>
+    <p>子进程进度<strong>不是</strong>把每句话都插进父对话历史（那会越来越乱）。而是：父进程每收到一条进度，就调一次 <code>onUpdate</code>，<strong>刷新"同一个工具结果"</strong>——在界面上表现为<strong>一块不断刷新的活面板</strong>。<strong>一个工具结果 = 一张会动的便利贴。</strong>这正是第 1 站说的 <code>onUpdate</code>（写在工具的"工具包" <code>ctx</code> 里）的用处。</p>
+  </div>
+
+  <h3>父子进程的对话（时序图）</h3>
+  <div class="seq"><span class="c"># 父进程 = 项目经理        子进程 = 被外包的新人</span>
+
+父   ──<span class="k">spawn(cli.ts, task, env=child)</span>──►  子   <span class="c"># 起新人，贴"你是子进程"的牌子</span>
+                                       子   <span class="m">读到牌子 → 关掉自己的 subagent 工具</span>
+父   ◄──<span class="e">stdout: {"phase":"llm_done",...}</span>── 子   <span class="c"># 对讲机："第 1 轮搞定"</span>
+父   <span class="m">onUpdate("子 agent 第 1 轮…")</span>             <span class="c"># 刷新那张活便利贴</span>
+父   ◄──<span class="e">stdout: {"phase":"agent_done"}</span>──── 子   <span class="c"># 干完了</span>
+父   <span class="k">resolve("【子 agent 结论】…")</span>              <span class="c"># 把结论作为工具结果递回大模型</span>
+</div>
+
+  <p>看你 pi-mini 里 subagent 扩展的核心代码，和上面的类比一一对得上：</p>
+  <div class="codewrap">
+    <div class="cap"><span class="file">pi-mini/extensions/subagent.ts</span><span class="loc">注册 + 防递归 + 委派</span></div>
+<pre><code class="language-typescript">const CHILD_FLAG = "PI_MINI_SUBAGENT";   // 那块"你是子进程"的牌子
+
+export default function registerSubagent(pi) {
+  // 防递归：自己就是被外包起来的子进程 → 不注册 subagent 工具
+  if (process.env[CHILD_FLAG] === "child") return;
+
+  pi.registerTool({
+    name: "subagent",
+    description: "把一个能独立完成的子任务委派给一个全新的子 agent，返回它的结论。",
+    parameters: { type:"object", properties:{ task:{ type:"string" } }, required:["task"] },
+    execute: (args, ctx) =&gt; runSubagent(args.task, ctx),
+  });
+}
+
+function runSubagent(task, ctx) {
+  return new Promise((resolve) =&gt; {
+    // 起一个全新的子进程跑 cli.ts，并贴上"你是子进程"的牌子
+    const child = spawn(process.execPath, ["--import","tsx", CLI, task], {
+      env: { ...process.env, [CHILD_FLAG]: "child" },
+      signal: ctx.signal,                 // 父被取消时，子进程一起停
+    });
+    let finalText = "", turns = 0, buf = "";
+    child.stdout.on("data", (chunk) =&gt; {
+      buf += chunk;
+      let nl;
+      while ((nl = buf.indexOf("\n")) &gt;= 0) {     // 按行读"对讲机"汇报
+        const line = buf.slice(0, nl); buf = buf.slice(nl + 1);
+        const e = JSON.parse(line);
+        if (e.phase === "llm_done") {
+          turns++;
+          finalText = textOf(e.message);          // 记住最近的回答当结论
+          ctx.onUpdate?.(`子 agent 第 ${turns} 轮…`);  // 刷新那张活便利贴
+        }
+      }
+    });
+    child.on("close", () =&gt; resolve(`【子 agent 结论】\n${finalText}`));
+  });
+}</code></pre>
+  </div>
+
+  <div class="box warn">
+    <div class="h">⚠ pi 真实版比这更全，但内核是一样的</div>
+    <p>pi-subagents（2.7 万行）还做了：并行外包多个、后台异步外包、给子 agent 配不同人设（<code>agents/*.md</code>）、git worktree 隔离、验收门……但<strong>最内核就是上面这段</strong>：起子进程 + stdout 汇报 + onUpdate 回灌 + 牌子防递归。你的 pi-mini 抓住了内核。</p>
+  </div>
+</section>
+
+<!-- ============ 7 ============ -->
+<section id="s7">
+  <h2><span class="num">7</span>巧妙设计 · 工程智慧</h2>
+  <p class="tag">这些设计单拎出来都能用在你别的项目里</p>
+
+  <div class="card">
+    <div class="t">1 · "开业前只准布置，不准接客"——抛错桩</div>
+    <p>🌰 像<strong>装修期 vs 开业后</strong>：扩展加载时（装修期）店还没开张，只能"布置"（注册工具/钩子），不能真去"接客做生意"（给 agent 下指令）。pi 把这些"做生意"的方法在装修期设成<strong>一调用就报错</strong>，开业后才换成真的。好处：误用从"端上一盘夹生菜"（静默 bug）变成当场报错。</p>
+  </div>
+  <div class="card">
+    <div class="t">2 · 两类钩子两种合并（已在第 5 站）</div>
+    <p>🌰 <strong>门卫</strong>（拦截型→谁先拦谁算，短路）vs <strong>流水线</strong>（加工型→人人都在半成品上接着改）。设计任何"多人插一脚"的系统都得先想清楚是哪种。</p>
+  </div>
+  <div class="card">
+    <div class="t">3 · 进度 = 一张会动的便利贴（已在第 6 站）</div>
+    <p>🌰 子进程的进度<strong>刷新同一个工具结果</strong>，而不是往对话里塞一堆消息。一个工具结果就是一块活面板——既看得到进度，又不弄乱对话。</p>
+  </div>
+  <div class="card">
+    <div class="t">4 · 只能往后记的流水账——崩了也能重放</div>
+    <p>🌰 后台子进程向父进程汇报，用的是<strong>记账只进不改</strong>：每条汇报单独写一张小纸条（先写草稿再正式贴上，保证不会写一半），谁也不改别人的，父进程汇总。崩溃了也能从纸条重放——不用上锁、不用消息队列。</p>
+  </div>
+  <div class="card">
+    <div class="t">5 · 别只听"我做完了"——亲自验货</div>
+    <p>🌰 大模型常常<strong>声称</strong>做完了甚至声称命令跑通了，但其实没改文件。pi-subagents 的做法：重要的活，<strong>框架亲自把验证命令再跑一遍</strong>，而不是信子 agent 一句话；还把"任务该改文件 vs 实际有没有改"写成可测的判断函数。</p>
+  </div>
+</section>
+
+<!-- ============ 8 ============ -->
+<section id="s8">
+  <h2><span class="num">8</span>pi-mini 最小实现全景</h2>
+  <p class="tag">把上面机制的"内核"真正写进了你的 pi-mini，并用真实大模型调用验证过</p>
+
+  <p>按"<strong>给工具配工具包 → 留好插一脚的位置 → 装载扩展 → subagent</strong>"的依赖顺序，新增/改了这些文件：</p>
+  <table>
+    <tr><th>文件</th><th>角色（生活话）</th><th>对照 pi</th></tr>
+    <tr><td><code>src/types.ts</code></td><td>给每个工具配一个"工具包"<code>ToolCtx</code>（钥匙/哨子/对讲机）</td><td>execute 的 signal/onUpdate/ctx</td></tr>
+    <tr><td><code>src/extensions.ts</code> ★</td><td>"质检员调度台"（钩子分发器）+ 入职登记表 + 装载扩展</td><td>extensions/{loader,runner,types}</td></tr>
+    <tr><td><code>src/agent-loop.ts</code></td><td>在工具前后各留一个"质检位"</td><td>beforeToolCall / afterToolCall</td></tr>
+    <tr><td><code>src/setup.ts</code></td><td>开工前的统一布置（server 和子进程共用）</td><td>agent-session 装配</td></tr>
+    <tr><td><code>src/cli.ts</code></td><td>"被外包的新人"跑的入口（结论打到 stdout）</td><td><code>pi --mode json -p</code></td></tr>
+    <tr><td><code>extensions/subagent.ts</code> ★</td><td>外包能力：起子进程 + 对讲机汇报 + 防转包牌子</td><td>nicobailon/pi-subagents</td></tr>
+    <tr><td><code>extensions/safe-guard.ts</code></td><td>示范质检员：拦危险命令 + 给密钥打码</td><td>权限/脱敏类扩展</td></tr>
+  </table>
+
+  <h3>真实验证（都是真大模型跑出来的）</h3>
+  <table>
+    <tr><th>能力</th><th>怎么触发</th><th>结果</th></tr>
+    <tr><td>装载扩展</td><td>启动时</td><td>加载到 <code>["safe-guard","subagent"]</code> <span class="ok">✓</span></td></tr>
+    <tr><td>钩子拦截</td><td>让模型跑 <code>rm -rf</code></td><td>被 safe-guard 当场拦下，错误递回、模型改口 <span class="ok">✓</span></td></tr>
+    <tr><td>subagent 外包</td><td>让模型调 subagent</td><td>起子进程 → 进度回灌 → 拿回【子 agent 结论】 <span class="ok">✓</span></td></tr>
+    <tr><td>防无限转包</td><td>子进程加载扩展</td><td>看到牌子自我禁用，工具里没有 subagent <span class="ok">✓</span></td></tr>
+  </table>
+  <p style="color:var(--muted);font-size:13.5px">浏览器可视化截图见 <code>pi-mini-截图-subagent.png</code>：🧩加载扩展 → subagent 调用 → ↻子进度便利贴 → ⑥子 agent 结论 → 转述完成。</p>
+
+  <h3>诚实标注：和 pi 的差距（这是有意的最小化）</h3>
+  <table>
+    <tr><th>方面</th><th>pi 真实版</th><th>你的 pi-mini</th></tr>
+    <tr><td>扩展发现</td><td>package.json 的 <code>pi.extensions</code></td><td>一个 <code>.ts</code> = 一个扩展（更简单）</td></tr>
+    <tr><td>钩子数量</td><td>25+ 个</td><td>2 个（够讲清两类语义）</td></tr>
+    <tr><td>子 agent 隔离</td><td>worktree、后台异步、验收门</td><td>共享目录、仅前台、进度回灌</td></tr>
+    <tr><td>防递归</td><td>牌子 + 深度计数（可有限层嵌套）</td><td>只用牌子（封顶外包一层）</td></tr>
+  </table>
+</section>
+
+<!-- ============ 9 ============ -->
+<section id="s9">
+  <h2><span class="num">9</span>动手 · 演进路线</h2>
+  <p class="tag">想给任何一个 agent 加上这套，按这个依赖顺序来，每步都能单独验证</p>
+
+  <div class="flow">
+    <div class="step"><div class="dot">1</div><div class="bd"><b>先给工具配"工具包"（ctx + onUpdate + signal）</b><div class="d">最底层。没有 onUpdate（对讲机），第 6 站那块"会动的便利贴"就做不出来。</div></div></div>
+    <div class="connector"><div class="ln"></div></div>
+    <div class="step"><div class="dot">2</div><div class="bd"><b>在循环里留"质检位"（埋 hook 点）</b><div class="d">把循环改成"在关键环节停下来 <code>await</code> 一下钩子"。先埋 tool_call（可拦）和 tool_result（可改）。</div></div></div>
+    <div class="connector"><div class="ln"></div></div>
+    <div class="step"><div class="dot">3</div><div class="bd"><b>做一个装载器（发现 → 加载 → 登记）</b><div class="d">扫目录、把每个扩展的导出函数调一遍、收集它登记的工具和钩子。出错只跳过这一个、不连累别的。</div></div></div>
+    <div class="connector"><div class="ln"></div></div>
+    <div class="step"><div class="dot alt">4</div><div class="bd"><b>subagent 几乎免费</b><div class="d">它不需要新内核能力——就是起一个自己的 cli 子进程，靠 stdout 汇报 + onUpdate 回灌 + 牌子防递归。<strong>有了第 1、2 步就能做前台 subagent</strong>，后台异步是进阶。</div></div></div>
+  </div>
+
+  <div class="box key">
+    <div class="h">⌖ 最该带走的一句话</div>
+    <p><strong>subagent 不是新魔法，它就是"主链路的递归"</strong>：因为一个 agent 可以被当成一件"本事"塞进另一个 agent 的工具里，所以"agent 调 agent"和"agent 调 bash"在本质上是同一件事——父循环根本不关心那件工具背后跑的是个命令、还是另一个完整的 agent。把这句想通，你就抓住了 agent 架构里最关键的一块拼图。</p>
+  </div>
+
+  <div class="end">
+    <p class="big">读完了 🎉</p>
+    <p>下一步可以继续看 pi 怎么做"会话持久化、上下文压缩、后台异步 subagent"——它们同样是这条循环上长出来的扩展。</p>
+  </div>
+</section>
+
+</main>
+</div>
+
+<script>
+  hljs.highlightAll();
+  const prog = document.getElementById('progress');
+  const links = [...document.querySelectorAll('nav.toc a')];
+  const sections = links.map(a => document.querySelector(a.getAttribute('href')));
+  function onScroll(){
+    const st = window.scrollY, h = document.body.scrollHeight - window.innerHeight;
+    prog.style.width = (h>0 ? (st/h*100) : 0) + '%';
+    let idx = 0;
+    for (let i=0;i<sections.length;i++){
+      if (sections[i] && sections[i].getBoundingClientRect().top <= 120) idx = i;
+    }
+    links.forEach((a,i)=>a.classList.toggle('active', i===idx));
+  }
+  document.addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+</script>
+</body>
+</html>

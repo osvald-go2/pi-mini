@@ -1,0 +1,20 @@
+{
+  "name": "pi-mini",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "教学用最小 coding agent，复刻 pi 主链路（DeepSeek）",
+  "scripts": {
+    "start": "tsx src/server.ts",
+    "dev": "tsx watch src/server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.5",
+    "tsx": "4.19.2",
+    "typescript": "5.7.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

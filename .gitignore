@@ -1,0 +1,9 @@
+# 依赖
+node_modules/
+
+# 运行时沙箱（工具的活动目录，启动时自动创建）
+workspace/
+
+# 杂项
+*.log
+.DS_Store

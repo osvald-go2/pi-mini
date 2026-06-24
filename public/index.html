@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pi-Mini · Agent Loop 教学可视化</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <!-- 顶部 header：标题 + 副标题 + 模型徽标 -->
+    <header class="app-header">
+      <div class="header-text">
+        <h1>Pi-Mini · Agent Loop 教学可视化</h1>
+        <p class="subtitle">一步步看清「消息 → LLM 流式 → 工具 → 回灌 → 再循环」的真实主链路</p>
+      </div>
+      <span class="model-badge">deepseek-chat</span>
+    </header>
+
+    <main class="layout">
+      <!-- 任务输入区 -->
+      <section class="task-panel">
+        <label class="field-label" for="task-input">任务输入</label>
+        <textarea
+          id="task-input"
+          rows="3"
+          placeholder="给 agent 一个任务，例如：在 workspace 新建 hello.txt …"
+        ></textarea>
+        <div class="task-actions">
+          <button id="run-btn" class="run-btn">运行</button>
+          <div class="chips" id="example-chips">
+            <button class="chip" type="button">在 workspace 新建 hello.txt，内容写 Hello from pi-mini</button>
+            <button class="chip" type="button">用 bash 列出当前目录文件并统计数量</button>
+            <button class="chip" type="button">读取 workspace 下的文件并总结</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 主体三栏 -->
+      <section class="columns">
+        <!-- 左栏：历史调用记录（localStorage，运行后自动保存） -->
+        <aside class="history-col">
+          <div class="col-head">
+            <h2 class="col-title">历史调用记录</h2>
+            <button id="clear-history" class="clear-btn" type="button" title="清空全部历史">清空</button>
+          </div>
+          <div id="history-list" class="history-list"></div>
+        </aside>
+
+        <!-- 中栏：流程时间线 -->
+        <div class="timeline-col">
+          <h2 class="col-title">流程时间线</h2>
+          <div id="timeline" class="timeline">
+            <p class="empty-hint">输入任务并点击「运行」，agent 主链路会在这里逐步展开。</p>
+          </div>
+        </div>
+
+        <!-- 右栏：实时 Context 面板 + 图例 -->
+        <aside class="context-col">
+          <h2 class="col-title">实时上下文 / Context</h2>
+
+          <div class="context-stats">
+            <div class="stat">
+              <span class="stat-label">轮次 turns</span>
+              <span class="stat-value" id="stat-turns">0</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">总耗时</span>
+              <span class="stat-value" id="stat-time">—</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">input tokens</span>
+              <span class="stat-value" id="stat-input">0</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">output tokens</span>
+              <span class="stat-value" id="stat-output">0</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">total tokens</span>
+              <span class="stat-value" id="stat-total">0</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">缓存命中 tok</span>
+              <span class="stat-value" id="stat-cache">0</span>
+            </div>
+          </div>
+
+          <h3 class="sub-title">messages 数组（随轮次增长）</h3>
+          <div id="messages-preview" class="messages-preview">
+            <p class="empty-hint">尚无消息。</p>
+          </div>
+
+          <h3 class="sub-title">phase 图例</h3>
+          <ul id="legend" class="legend"></ul>
+        </aside>
+      </section>
+    </main>
+
+    <script src="./app.js" type="module"></script>
+  </body>
+</html>
